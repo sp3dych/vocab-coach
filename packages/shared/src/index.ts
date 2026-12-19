@@ -30,3 +30,6 @@ export type WordRow = {
   cost_usd: string | null;
   created_at: string;
 };
+
+
+export * from './explanation';

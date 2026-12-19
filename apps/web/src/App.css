@@ -1,7 +1,12 @@
 .app {
+  --accent: #3b5bdb;
+  --border: rgb(127 127 127 / 0.25);
+  --surface: rgb(127 127 127 / 0.06);
+  --mark: rgb(250 176 5 / 0.35);
+
   max-width: 720px;
   margin: 0 auto;
-  padding: 2rem 1rem;
+  padding: 2rem 1rem 4rem;
   display: grid;
   gap: 1rem;
 }
@@ -11,12 +16,18 @@ h2 {
   margin: 0 0 0.5rem;
 }
 
+.app__header p {
+  margin: 0;
+}
+
 .card {
   padding: 1rem 1.25rem;
-  border: 1px solid rgb(127 127 127 / 0.25);
+  border: 1px solid var(--border);
   border-radius: 8px;
-  background: rgb(127 127 127 / 0.06);
+  background: var(--surface);
 }
+
+/* ---------- Form ---------- */
 
 .explain-form {
   display: grid;
@@ -45,12 +56,33 @@ textarea {
   font-weight: 400;
 }
 
+textarea {
+  resize: vertical;
+}
+
+input:focus-visible,
+textarea:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.actions .hint {
+  margin-left: auto;
+  font-size: 0.85em;
+}
+
 button {
-  justify-self: start;
   padding: 0.5rem 1.25rem;
   border: none;
   border-radius: 6px;
-  background: #3b5bdb;
+  background: var(--accent);
   color: white;
   cursor: pointer;
 }
@@ -60,15 +92,261 @@ button:disabled {
   cursor: default;
 }
 
-.explanation {
+.button--secondary {
+  background: transparent;
+  color: inherit;
+  border: 1px solid rgb(127 127 127 / 0.4);
+}
+
+/* ---------- Explanation card ---------- */
+
+.explanation-card {
+  display: grid;
+  gap: 0.75rem;
+  animation: card-in 200ms ease-out;
+}
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.explanation-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.explanation-card__word {
   margin: 0;
-  white-space: pre-wrap;
+  font-size: 1.6rem;
+  line-height: 1.2;
+}
+
+.explanation-card__sentence {
+  margin: 0;
+  padding: 0.25rem 0 0.25rem 0.75rem;
+  border-left: 3px solid var(--border);
+  font-style: italic;
+}
+
+.explanation-card__sentence cite {
+  font-size: 0.9em;
+  opacity: 0.7;
+}
+
+mark {
+  background: var(--mark);
+  color: inherit;
+  border-radius: 3px;
+  padding: 0 0.1em;
+}
+
+.field__label {
+  margin: 0 0 0.15rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.field__value {
+  margin: 0;
+}
+
+.explanation-card__example .field__value {
+  font-style: italic;
+}
+
+.explanation-card__tip {
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  background: rgb(59 91 219 / 0.08);
+}
+
+.explanation-card__footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.85em;
+}
+
+.saved {
+  color: #2f9e44;
+  font-weight: 600;
+}
+
+.meta {
+  opacity: 0.65;
+}
+
+/* ---------- Badges ---------- */
+
+.badges {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.badge {
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: rgb(127 127 127 / 0.15);
+}
+
+.badge--level {
+  background: rgb(59 91 219 / 0.15);
+  color: var(--accent);
+}
+
+.badge--formal,
+.badge--literary {
+  background: rgb(132 94 247 / 0.15);
+  color: #7048e8;
+}
+
+.badge--informal,
+.badge--slang {
+  background: rgb(247 103 7 / 0.15);
+  color: #e8590c;
+}
+
+@media (prefers-color-scheme: dark) {
+  .badge--level {
+    color: #91a7ff;
+  }
+  .badge--formal,
+  .badge--literary {
+    color: #b197fc;
+  }
+  .badge--informal,
+  .badge--slang {
+    color: #ffa94d;
+  }
+}
+
+/* ---------- Skeleton placeholders while streaming ---------- */
+
+.skeleton {
+  color: transparent;
+  background: linear-gradient(
+    90deg,
+    rgb(127 127 127 / 0.12) 25%,
+    rgb(127 127 127 / 0.24) 50%,
+    rgb(127 127 127 / 0.12) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.2s linear infinite;
+  border-radius: 4px;
+}
+
+.skeleton-lines {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.skeleton-lines .skeleton {
+  display: block;
+  height: 0.9em;
+}
+
+.skeleton--short {
+  width: 60%;
+}
+
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton,
+  .explanation-card {
+    animation: none;
+  }
+}
+
+/* ---------- Deck ---------- */
+
+h2 .count {
+  margin-left: 0.5rem;
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  vertical-align: middle;
+  background: rgb(127 127 127 / 0.15);
 }
 
 .deck {
   margin: 0;
-  padding-left: 1.25rem;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.25rem;
 }
+
+.deck__item {
+  border-radius: 6px;
+}
+
+.deck__item.is-open {
+  padding-bottom: 0.75rem;
+  background: var(--surface);
+}
+
+.deck__item.is-open .explanation-card,
+.deck__item.is-open .raw-json {
+  padding: 0 0.75rem;
+}
+
+.deck__toggle {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+
+.deck__toggle:hover {
+  background: rgb(127 127 127 / 0.08);
+}
+
+.deck__sentence {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  opacity: 0.65;
+}
+
+.deck__chevron {
+  transition: transform 150ms;
+}
+
+.deck__item.is-open .deck__chevron {
+  transform: rotate(90deg);
+}
+
+.raw-json {
+  margin: 0;
+  font-size: 0.85em;
+  white-space: pre-wrap;
+}
+
+/* ---------- Misc ---------- */
 
 .muted {
   opacity: 0.7;
@@ -80,5 +358,6 @@ button:disabled {
 }
 
 .error {
+  margin: 0 0 0.75rem;
   color: #d6336c;
 }

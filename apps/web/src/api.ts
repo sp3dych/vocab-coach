@@ -1,4 +1,5 @@
-import type { ExplainRequest, WordRow } from '@vocab-coach/shared';
+import type { Explanation, ExplainRequest, WordRow } from '@vocab-coach/shared';
+import { createSseParser } from './sse';
 
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3001';
 
@@ -25,11 +26,75 @@ export function getWords(): Promise<WordRow[]> {
   return request<WordRow[]>('/api/words');
 }
 
-// TODO(you): once ExplanationSchema exists, type the result (and consider validating it).
-export function postExplain(req: ExplainRequest): Promise<unknown> {
-  return request<unknown>('/api/explain', { method: 'POST', body: JSON.stringify(req) });
+export type PartialExplanation = Partial<Explanation>;
+
+type StreamExplainOptions = {
+  /** Called with the card-so-far each time the server sends a `partial` event. */
+  onPartial?: (card: PartialExplanation) => void;
+  signal?: AbortSignal;
+};
+
+/**
+ * POST /api/explain and read its Server-Sent Events response.
+ *
+ * The server sends `partial` events while the card is being written, then one `done`
+ * event carrying the saved WordRow, or one `error` event. EventSource only supports
+ * GET, so the stream is read by hand from `res.body`.
+ *
+ * Resolves with the saved row. Rejects with ApiError for non-2xx responses (e.g. 400),
+ * or with a plain Error carrying the server's message for an `error` event.
+ */
+export async function streamExplain(
+  req: ExplainRequest,
+  { onPartial, signal }: StreamExplainOptions = {},
+): Promise<WordRow> {
+  const res = await fetch(`${API_URL}/api/explain`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+    body: JSON.stringify(req),
+    signal,
+  });
+
+  if (!res.ok) {
+    const body: unknown = await res.json().catch(() => null);
+    throw new ApiError(res.status, body);
+  }
+  if (!res.body) throw new Error('The server sent an empty response.');
+
+  let result: WordRow | undefined;
+  let serverError: string | undefined;
+
+  const parser = createSseParser(({ event, data }) => {
+    if (event === 'partial') {
+      onPartial?.(JSON.parse(data) as PartialExplanation);
+    } else if (event === 'done') {
+      result = JSON.parse(data) as WordRow;
+    } else if (event === 'error') {
+      const body = JSON.parse(data) as { message?: unknown };
+      serverError = typeof body.message === 'string' ? body.message : 'Something went wrong.';
+    }
+  });
+
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    parser.push(value);
+  }
+  parser.flush();
+
+  if (serverError) throw new Error(serverError);
+  if (!result) throw new Error('The stream ended before the explanation was saved.');
+  return result;
 }
 
-// TODO(you): if /api/explain streams its response, read it here instead of res.json():
-//   use res.body (a ReadableStream), decode chunks with TextDecoder, and hand partial
-//   text to the UI via a callback as it arrives.
+/** A short, user-facing message for any error thrown by this module. */
+export function describeError(err: unknown): string {
+  if (err instanceof ApiError) {
+    if (err.status === 400) return 'Please check the word and sentence and try again.';
+    if (err.status === 501) return 'Not implemented yet. /api/explain is waiting for your code.';
+    return `The server responded with ${err.status}.`;
+  }
+  if (err instanceof TypeError) return 'Could not reach the API. Is `pnpm dev` running?';
+  return err instanceof Error ? err.message : String(err);
+}
