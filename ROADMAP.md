@@ -135,7 +135,8 @@ shared Zod types and schemas in `packages/shared`.
 | ⏳ Telegram bot | Send a word and sentence while reading; get the card back and save it | The API is client-agnostic |
 | ⏳ MCP server | Expose the deck to Claude Desktop / Claude Code: "quiz me on this week's words" | Tools, agents, MCP |
 | ⏳ RAG | Import Kindle `My Clippings.txt`, store embeddings in pgvector, answer "where else did I see this word?" with citations | Retrieval, chunking, citations |
-| ⏳ Production | Evals in CI, auth, rate limits, spend cap, prompt-injection handling, deploy (Docker + managed Postgres) | Production quality |
+| ✅ Deploy | Password login, daily limit, one AWS Lightsail server (Docker Compose: app, Postgres, Caddy), daily snapshots | Shipping a real app |
+| ⏳ Production | Evals in CI, prompt-injection handling, a tested restore from backup, alerts when the app is down | Production quality |
 | 💡 Mobile | Expo app reusing the shared TS types (a PWA covers phones until then) | Mobile |
 
 ---
