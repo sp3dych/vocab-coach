@@ -1,8 +1,8 @@
 import { Hono } from 'hono';
 import { ExplainRequestSchema } from '@vocab-coach/shared';
 import { explanationStream } from '../llm/explain';
-import { saveWord } from '../repo/words';
-import { getTurnsCost, sumUsage } from '../llm/cost';
+import { findEarlierEncounters, saveWord } from '../repo/words';
+import { getCost } from '../llm/cost';
 import { streamSSE } from 'hono/streaming';
 import { TruncatedResponseError } from '../llm/errors';
 
@@ -16,18 +16,19 @@ explain.post('/', async (c) => {
 
   return streamSSE(c, async (sse) => {
     try {
-      const { card, turns } = await explanationStream(word, sentence, {
+      // Only for the "seen before" reminder, so a failed lookup shouldn't cost the learner the card
+      const encounters = await findEarlierEncounters(word, sentence).catch((err: unknown) => {
+        console.error('Deck lookup failed:', err);
+        return [];
+      });
+
+      const { card, message } = await explanationStream(word, sentence, {
+        encounters,
         signal: c.req.raw.signal, // browser closes the tab → Claude request is cancelled
         onPartial: (partial) => {
           void sse.writeSSE({ event: 'partial', data: JSON.stringify(partial) });
         },
-        onTool: (tool, input) => {
-          void sse.writeSSE({ event: 'tool', data: JSON.stringify({ tool, input }) });
-        },
       });
-
-      // Every turn is billed (the tool turn too), so total them all
-      const { inputTokens, outputTokens } = sumUsage(turns);
 
       const row = await saveWord({
         word,
@@ -35,9 +36,9 @@ explain.post('/', async (c) => {
         book,
         explanation: card,
         model: process.env.CLAUDE_MODEL || 'claude-sonnet-5-5',
-        inputTokens,
-        outputTokens,
-        costUsd: getTurnsCost(turns),
+        inputTokens: message.usage.input_tokens,
+        outputTokens: message.usage.output_tokens,
+        costUsd: getCost(message),
       });
 
       await sse.writeSSE({ event: 'done', data: JSON.stringify(row) });

@@ -65,25 +65,27 @@ export async function findWord(word: string) {
   return rows;
 }
 
-/** A past entry for a word, as stored in the deck. */
-export type PastEntry = Pick<
-  WordRow,
-  'id' | 'word' | 'sentence' | 'book' | 'explanation' | 'created_at'
->;
+/** An earlier sentence in which the learner met a word. */
+export type Encounter = Pick<WordRow, 'sentence' | 'book' | 'created_at'>;
 
 /**
- * Past entries for `word` in the deck, newest first. Case-insensitive exact match on the
- * whole word/phrase (uses the lower(word) index), so "Incredible" finds "incredible" but
- * "dilute" does not find "get diluted".
+ * Where the learner met `word` before, newest first, for one explanation of `sentence`.
+ * Matches like findWord, but leaves out `sentence` itself: explaining the same sentence again
+ * replaces its card, so it isn't an earlier encounter.
  */
-export async function findWordEntries(word: string, limit = 5): Promise<PastEntry[]> {
-  const { rows } = await pool.query<PastEntry>(
-    `SELECT id, word, sentence, book, explanation, created_at
+export async function findEarlierEncounters(
+  word: string,
+  sentence: string,
+  limit = 5,
+): Promise<Encounter[]> {
+  const { rows } = await pool.query<Encounter>(
+    `SELECT sentence, book, created_at
        FROM words
-      WHERE lower(word) = lower($1)
+      WHERE (lower(word) = lower($1) OR lower(explanation->>'dictionaryForm') = lower($1))
+        AND sentence <> $2
       ORDER BY created_at DESC
-      LIMIT $2`,
-    [word.trim(), limit],
+      LIMIT $3`,
+    [word, sentence, limit],
   );
   return rows;
 }

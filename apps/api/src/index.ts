@@ -13,10 +13,7 @@ import { words } from './routes/words';
 const app = new Hono();
 app.use(secureHeaders());
 
-// Public: health checks and login.
-// `live` doesn't touch the database, so the host can poll it without keeping Neon awake.
-app.get('/api/live', (c) => c.json({ status: 'ok' }));
-
+// Public: health check and login
 app.get('/api/health', async (c) => {
   try {
     await pool.query('select 1');
@@ -48,7 +45,7 @@ const server = serve({ fetch: app.fetch, port: env.port }, (info) => {
   if (!env.appPassword) console.log('Login is off (no APP_PASSWORD)');
 });
 
-// The host sends SIGTERM before replacing the server; let open requests finish
+// Docker sends SIGTERM before replacing the container; let open requests finish
 process.once('SIGTERM', () => {
   server.close(() => void pool.end().then(() => process.exit(0)));
 });

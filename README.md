@@ -52,32 +52,32 @@ DATABASE_URL=$REAL_DB pnpm dev
 
 Run `pnpm db:migrate` for both databases after adding a migration.
 
-## Deploy (Render + Neon)
+## Deploy (AWS Lightsail)
 
-One Docker image serves both the API and the web app. It applies new migrations when it starts.
-
-1. **Neon:** create a project in AWS US East 2 (Ohio), the same region as in `render.yaml`, and copy its
-   connection string (direct, not pooled).
-2. **Claude Console:** create a separate API key for the deployed app and set a monthly spend limit.
-3. **Render:** New → Blueprint, choose this repo and the branch. Render reads `render.yaml` and asks for:
-
-   | Variable            | Value                                                    |
-   | ------------------- | -------------------------------------------------------- |
-   | `DATABASE_URL`      | the Neon connection string                               |
-   | `ANTHROPIC_API_KEY` | the new key                                              |
-   | `APP_PASSWORD`      | at least 16 characters, e.g. from `openssl rand -hex 16` |
-
-4. Open the Render URL and log in.
-
-`EXPLAIN_DAILY_LIMIT` (default 50) caps explanations in any 24 hours. Changing `APP_PASSWORD` logs
-every device out.
-
-To copy the local deck, do it after the first deploy (so the tables exist) and before adding words there:
+One small server in Montreal (`ca-central-1`, $7/month plus snapshots) runs three containers: the app
+(API + web), Postgres, and Caddy for HTTPS. Only Caddy is reachable from the internet.
 
 ```sh
-# use vocab_coach_dev instead of vocab_coach if your words are in the dev database
-docker exec vocab-coach-db-1 pg_dump -U vocab -d vocab_coach --data-only --table=words \
-  | docker exec -i vocab-coach-db-1 psql "<Neon connection string>"
+deploy/create-server.sh   # once: creates the server, fixed IP, firewall and daily snapshots
+deploy/configure.sh       # asks for the web address and Claude API key, creates the passwords
+deploy/deploy.sh          # copies the last commit to the server, builds it and restarts the app
+```
+
+Run `deploy/deploy.sh` again for every update. New migrations are applied when the app starts.
+
+- **Address:** without a domain, use the default `<ip>.sslip.io`. For your own domain, point an A record at
+  the server's IP and run `configure.sh` and `deploy.sh` again.
+- **API key:** create a separate key for the server and set a monthly spend limit in the Claude Console.
+- **Limit:** `EXPLAIN_DAILY_LIMIT` in `~/vocab-coach.env` on the server (default 50 in any 24 hours).
+- **App password:** also in that file. Changing it and redeploying logs every device out.
+
+```sh
+# connect to the server
+. deploy/server.env && ssh -i ~/.ssh/vocab-coach ubuntu@$HOST
+# then, on the server
+cd ~/app/deploy
+docker compose --env-file ~/vocab-coach.env logs --tail 100 app
+docker compose --env-file ~/vocab-coach.env exec -T db pg_dump -U vocab vocab_coach > ~/backup.sql
 ```
 
 ## Docker runtime: why Colima

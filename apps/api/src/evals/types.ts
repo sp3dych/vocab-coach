@@ -2,7 +2,7 @@ import type { Explanation } from '@vocab-coach/shared';
 import type { Case } from './cases';
 import type { Summary } from './summary';
 
-/** What generateCard returns for one card. Usage and cost cover every turn of a tool loop. */
+/** What generateCard returns for one card. */
 export type Generation = {
   card: Explanation;
   /** Model id that answered (from the response, not from config). */

@@ -6,8 +6,8 @@ import type { Generation } from './types';
 /**
  * One explanation card for an eval case.
  *
- * Uses `explainWord`: the same system prompt and schema as production, but a single call with
- * no tools and no streaming. So nothing touches the DB, the deck can't change the result, and
+ * Uses `explainWord`: the same system prompt and schema as production, but no streaming
+ * and no deck lookup. So nothing touches the DB, the deck can't change the result, and
  * `seenBefore` should come back null.
  *
  * The model comes from CLAUDE_MODEL (read by explain.ts), so

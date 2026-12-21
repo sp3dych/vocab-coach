@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 
 // One .env at the repo root is shared by the api, the web app and scripts/.
-// In production there is no .env file; the host sets the variables.
+// In production there is no .env file; deploy/compose.yml sets the variables.
 dotenv.config({ path: fileURLToPath(new URL('../../../.env', import.meta.url)), quiet: true });
 
 const production = process.env.NODE_ENV === 'production';
@@ -33,7 +33,7 @@ if (production) required('ANTHROPIC_API_KEY'); // fail at startup, not on the fi
 export const env = {
   production,
   databaseUrl: required('DATABASE_URL'),
-  /** Hosts like Render set PORT. */
+  /** The production setup (deploy/compose.yml) sets PORT. */
   port: Number(process.env.PORT || process.env.API_PORT || 3001),
   appPassword: appPassword(),
   explainDailyLimit: positiveInt('EXPLAIN_DAILY_LIMIT', 50),

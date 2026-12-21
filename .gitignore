@@ -11,3 +11,6 @@ coverage/
 # Eval results: keep locally; commit a baseline by naming it baseline-*.json
 apps/api/src/evals/results/*
 !apps/api/src/evals/results/baseline-*.json
+
+# Address of the production server
+deploy/server.env

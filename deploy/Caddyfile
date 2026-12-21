@@ -1,0 +1,6 @@
+{$SITE_ADDRESS} {
+	# Compress the web app only: compressing /api could hold back the streamed explanation
+	@web not path /api/*
+	encode @web gzip
+	reverse_proxy app:3001
+}
