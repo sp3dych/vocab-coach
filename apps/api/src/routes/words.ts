@@ -10,7 +10,7 @@ words.get('/', async (c) => {
             input_tokens, output_tokens, cost_usd, created_at
        from words
       order by created_at desc
-      limit 50`,
+      limit 500`, // the web app groups and searches these client-side
   );
   return c.json(rows);
 });

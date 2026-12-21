@@ -6,3 +6,7 @@ const TIMESTAMPTZ_OID = 1184;
 pg.types.setTypeParser(TIMESTAMPTZ_OID, (value) => new Date(value).toISOString());
 
 export const pool = new pg.Pool({ connectionString: env.databaseUrl });
+
+// Idle connections close when Postgres restarts. Without a listener that would crash the server;
+// the pool simply opens a new connection for the next query.
+pool.on('error', (err) => console.error('Idle database connection closed:', err.message));

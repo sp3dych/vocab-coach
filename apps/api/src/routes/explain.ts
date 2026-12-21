@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { ExplainRequestSchema } from '@vocab-coach/shared';
-import { explainWord, explanationStream } from '../llm/explain';
-import { insertWord } from '../repo/words';
+import { explanationStream } from '../llm/explain';
+import { findEarlierEncounters, saveWord } from '../repo/words';
 import { getCost } from '../llm/cost';
 import { streamSSE } from 'hono/streaming';
 import { TruncatedResponseError } from '../llm/errors';
@@ -16,21 +16,28 @@ explain.post('/', async (c) => {
 
   return streamSSE(c, async (sse) => {
     try {
-      const { card, message, warnings } = await explanationStream(word, sentence, {
+      // Only for the "seen before" reminder, so a failed lookup shouldn't cost the learner the card
+      const encounters = await findEarlierEncounters(word, sentence).catch((err: unknown) => {
+        console.error('Deck lookup failed:', err);
+        return [];
+      });
+
+      const { card, message } = await explanationStream(word, sentence, {
+        encounters,
         signal: c.req.raw.signal, // browser closes the tab → Claude request is cancelled
         onPartial: (partial) => {
           void sse.writeSSE({ event: 'partial', data: JSON.stringify(partial) });
         },
       });
 
-      const row = await insertWord({
+      const row = await saveWord({
         word,
         sentence,
         book,
         explanation: card,
         model: process.env.CLAUDE_MODEL || 'claude-sonnet-5-5',
-        inputTokens: message.usage?.input_tokens ?? 0,
-        outputTokens: message.usage?.output_tokens ?? 0,
+        inputTokens: message.usage.input_tokens,
+        outputTokens: message.usage.output_tokens,
         costUsd: getCost(message),
       });
 

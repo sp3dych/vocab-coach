@@ -35,3 +35,86 @@ Takeaways:
 - The system prompt cut cost by about 60% compared with the baseline.
 - Content rules work. Numeric length limits don't: both versions ran 1-2 sentences over.
 - Keeping v2.
+
+## 2026-12-19
+
+### Milestone 3: done
+
+- The web UI shows the explanation card as it streams in.
+- Each explained word is saved to the deck with its token counts and cost.
+
+Problem: explaining the same word twice saves a duplicate row in the deck.
+
+Next (M4): give Claude a `lookup_word` tool so it can check the deck before explaining a word again.
+
+### Milestone 4: done
+
+Milestone 4: agent loop works (lookup_word → tool_result → card with seenBefore).
+Cost 3388 in / 414 out = $0.0109 vs $0.0044 (2.5×): history resent each turn + bulky tool result.
+Next: trim tool result, then compare tool vs prefetch.
+
+## 2026-12-21
+
+### Milestone 6: done
+
+43 cases (8 dev, 35 holdout), code checks, and an Opus 5.5 grader. The prompt was tuned on dev only.
+
+What the evals found in the prompt:
+
+| Problem                                  | Found by                  | Before → after |
+| ---------------------------------------- | ------------------------- | -------------- |
+| `construction` included neighbour idioms | model grader              | 0/3 → 3/3      |
+| "gonna" sometimes became "going to"      | reading the cards         | 2/3 → 10/10    |
+| Formal pattern labelled "neutral"        | removing a leaked example | 5/6 → 20/20    |
+
+Sonnet 5.5 vs Haiku 5.5 on holdout (35 cases × 3 runs, same prompt and rubric, $3.49 in total):
+
+|                      | Sonnet  | Haiku    | Difference, 95% range |
+| -------------------- | ------- | -------- | --------------------- |
+| All code checks pass | 91%     | 95%      | not meaningful        |
+| Accuracy             | 4.66    | 4.60     | -0.06 ± 0.16          |
+| Clarity              | 4.60    | 4.33     | -0.27 ± 0.13          |
+| Construction         | 4.78    | 4.92     | +0.14 ± 0.23          |
+| Cost per card        | $0.0049 | $0.00025 | 20× cheaper           |
+
+Decision: keep Sonnet. Haiku is about as accurate but less clear, mostly because of weaker memory tips.
+For one user the price difference is small.
+
+Takeaways:
+
+- An example phrase in a field description must not be an eval case: the model copies the answer.
+- The grader finds problems nobody wrote a check for. Turn each one into a code check.
+- Check the grader too: against human scores, and with deliberately broken cards.
+- One case failing 3/3 is a bug. One failing 1/3 needs more runs before changing anything.
+
+Baseline: `apps/api/src/evals/results/baseline-holdout-sonnet.json`
+
+### One request per card (replaces the `lookup_word` tool)
+
+The deck lookup now runs in code before the Claude call, and earlier sentences go in the user message.
+
+| Word                    | Tool loop (2 requests) | Lookup in code (1 request) |
+| ----------------------- | ---------------------- | -------------------------- |
+| "reluctant" (new)       | $0.0102, 4.0 s         | $0.0048, 3.1 s             |
+| "brittle" (seen before) | $0.0099, 3.7 s         | $0.0051, 2.9 s             |
+
+### Milestone 7: prompt caching (evals only)
+
+Dev set, 8 cases × 3 runs, same requests priced with and without caching:
+
+|           | No cache | Cached  | Saved |
+| --------- | -------- | ------- | ----- |
+| 24 cards  | $0.1172  | $0.0600 | 49%   |
+| Grading   | $0.3077  | $0.1731 | 44%   |
+| Whole run | $0.4249  | $0.2331 | 45%   |
+
+The card prompt was still cached from a test minutes earlier; a cold start adds about $0.003.
+
+Takeaways:
+
+- Caching doesn't reduce tokens, it makes repeated input cheaper (Sonnet: 0.05× to read, 1.25× to write).
+- A breakpoint on the system prompt also caches the output schema: 1,255 tokens instead of about 160.
+- `input_tokens` leaves out cached tokens, so cost and token totals must add the cache fields.
+- Run one request before the parallel ones, or they all miss the cache.
+- The app doesn't cache: a single lookup would pay 1.25× for a cache nobody reads. It would pay off
+  only if more than about 21% of lookups came within 5 minutes of the previous one.

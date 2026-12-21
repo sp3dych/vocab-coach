@@ -8,6 +8,8 @@
   margin: 0 auto;
   padding: 2rem 1rem 4rem;
   display: grid;
+  /* minmax(0, …) stops long nowrap text from widening the page */
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
 }
 
@@ -125,6 +127,13 @@ button:disabled {
   margin: 0;
   font-size: 1.6rem;
   line-height: 1.2;
+}
+
+.explanation-card__original {
+  margin-left: 0.6rem;
+  font-size: 0.9rem;
+  font-weight: 400;
+  opacity: 0.6;
 }
 
 .explanation-card__sentence {
@@ -291,6 +300,7 @@ h2 .count {
   padding: 0;
   list-style: none;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.25rem;
 }
 
@@ -332,6 +342,29 @@ h2 .count {
   opacity: 0.65;
 }
 
+.deck__search {
+  width: 100%;
+  margin-bottom: 0.5rem;
+  box-sizing: border-box;
+}
+
+.deck__repeat {
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  background: rgb(127 127 127 / 0.15);
+}
+
+.deck__cards {
+  display: grid;
+  gap: 1rem;
+}
+
+.deck__cards > * + * {
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
 .deck__chevron {
   transition: transform 150ms;
 }
@@ -344,6 +377,18 @@ h2 .count {
   margin: 0;
   font-size: 0.85em;
   white-space: pre-wrap;
+}
+
+/* ---------- Touch devices ---------- */
+
+@media (hover: none) and (pointer: coarse) {
+  button {
+    min-height: 44px;
+  }
+
+  .actions .hint {
+    display: none;
+  }
 }
 
 /* ---------- Misc ---------- */
@@ -360,4 +405,9 @@ h2 .count {
 .error {
   margin: 0 0 0.75rem;
   color: #d6336c;
+}
+
+.logout {
+  align-self: center;
+  font-size: 0.85rem;
 }

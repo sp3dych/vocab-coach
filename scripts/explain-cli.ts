@@ -34,4 +34,4 @@ const { card, message } = await explanationStream(word, sentence, {
 
 console.log('\nFinal card:', card);
 console.log(`first partial: ${firstPartialAt! - started} ms, total: ${Date.now() - started} ms`);
-console.log('cost: $' + getCost(message)?.toFixed(6));
+console.log(`input tokens: ${message.usage.input_tokens}, cost: $${getCost(message).toFixed(6)}`);

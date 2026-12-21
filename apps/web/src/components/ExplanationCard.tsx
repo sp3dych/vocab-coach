@@ -12,13 +12,21 @@ type Props = {
 };
 
 export function ExplanationCard({ word, sentence, book, card, streaming = false, footer }: Props) {
+  // The title is the form to learn ("take after"); the learner's own form goes next to it.
+  // While streaming, dictionaryForm may be half-written, so wait for the complete card.
+  const title = (!streaming && card.dictionaryForm?.trim()) || word;
+  const showOriginal = title.toLowerCase() !== word.trim().toLowerCase();
+
   return (
     <article
       className={`explanation-card${streaming ? ' is-streaming' : ''}`}
       aria-busy={streaming}
     >
       <header className="explanation-card__header">
-        <h3 className="explanation-card__word">{word}</h3>
+        <h3 className="explanation-card__word">
+          {title}
+          {showOriginal && <span className="explanation-card__original">from “{word}”</span>}
+        </h3>
         <div className="badges">
           {card.level ? (
             <span className="badge badge--level">{card.level}</span>

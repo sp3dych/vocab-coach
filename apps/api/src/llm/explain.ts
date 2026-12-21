@@ -6,28 +6,43 @@ import { throttleLatest } from '../lib/throttle';
 import { TruncatedResponseError } from './errors';
 import { SYSTEM_PROMPT_V2 } from './prompts';
 import { checkCard } from './check';
+import type { Encounter } from '../repo/words';
 
 export type PartialExplanation = Partial<Explanation>;
 
 type StreamOptions = {
+  encounters?: Encounter[]; // where the learner met the word before (see findEarlierEncounters)
   onPartial?: (card: PartialExplanation) => void; // called as the card grows
   signal?: AbortSignal; // lets the caller cancel (e.g. browser closed)
-  throttleMs?: number; // at most one onPartial call per this many ms (default 50)
+  throttleMs?: number; // at most one onPartial call per this many ms (default 200)
 };
 
 const anthropic = new Anthropic(); // reads ANTHROPIC_API_KEY from process.env
 
 const model = process.env.CLAUDE_MODEL || 'claude-sonnet-5-5';
 
-function getPrompt(word: string, sentence: string) {
-  return [`<word>${word}</word>`, `<sentence>${sentence}</sentence>`].join('\n');
+/** Data only, in tags. The instructions are in the system prompt and the schema descriptions. */
+export function getPrompt(word: string, sentence: string, encounters: Encounter[] = []) {
+  const parts = [`<word>${word}</word>`, `<sentence>${sentence}</sentence>`];
+
+  // Left out when there are none, so a new word sends exactly the same prompt as the evals
+  if (encounters.length) {
+    const seen = encounters.map((e) => ({
+      sentence: e.sentence,
+      book: e.book,
+      date: e.created_at.slice(0, 10), // the day is enough
+    }));
+    parts.push(`<earlier_encounters>${JSON.stringify(seen)}</earlier_encounters>`);
+  }
+
+  return parts.join('\n');
 }
 
 export async function explanationStream(
   word: string,
   sentence: string,
-  { onPartial, signal, throttleMs = 200 }: StreamOptions = {},
-) {
+  { encounters, onPartial, signal, throttleMs = 200 }: StreamOptions = {},
+): Promise<{ card: Explanation; message: Anthropic.Message }> {
   // 1. Start the stream. Request options (like `signal`) go in the second argument,
   //    not in the body, so an aborted request really stops the call to Claude.
   const stream = anthropic.messages.stream(
@@ -35,7 +50,7 @@ export async function explanationStream(
       model,
       max_tokens: 1024,
       system: SYSTEM_PROMPT_V2,
-      messages: [{ role: 'user', content: getPrompt(word, sentence) }],
+      messages: [{ role: 'user', content: getPrompt(word, sentence, encounters) }],
       output_config: {
         format: zodOutputFormat(ExplanationSchema),
       },
@@ -71,24 +86,24 @@ export async function explanationStream(
 
   // 3. Wait for the complete message
   const message = await stream.finalMessage();
+  if (message.stop_reason === 'max_tokens') throw new TruncatedResponseError(message);
 
-  // 4. Same guards as milestone 1–2
-  if (message.stop_reason === 'max_tokens') {
-    throw new TruncatedResponseError(message);
-  }
-
-  // 5. Send the last snapshot the throttle held back, so the card ends complete
+  // Send the last snapshot the throttle held back, so the card ends complete
   partials.flush();
 
-  // 6. Validate the final JSON. Partials were for display only; this is the trusted card
+  // 4. Validate the final JSON. Partials were for display only; this is the trusted card
   const card = ExplanationSchema.parse(JSON.parse(getMessage(message)));
 
   const warnings = checkCard(card, word);
   if (warnings.length) console.warn(warnings, card.example);
 
-  return { card, message, warnings };
+  return { card, message };
 }
 
+/**
+ * One card without streaming, for the evals. Unlike explanationStream it caches the prompt: evals
+ * send many requests within minutes, while single lookups would mostly pay for unused cache writes.
+ */
 export async function explainWord(
   word: string,
   sentence: string,
@@ -96,7 +111,9 @@ export async function explainWord(
   const response = await anthropic.messages.parse({
     model,
     max_tokens: 1024,
-    system: SYSTEM_PROMPT_V2,
+    // Caches everything before the user message, which also includes the output schema (~1,250
+    // tokens in all; the system prompt alone would be under the 512-token minimum).
+    system: [{ type: 'text', text: SYSTEM_PROMPT_V2, cache_control: { type: 'ephemeral' } }],
     messages: [{ role: 'user', content: getPrompt(word, sentence) }],
     output_config: {
       format: zodOutputFormat(ExplanationSchema),

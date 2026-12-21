@@ -31,5 +31,4 @@ export type WordRow = {
   created_at: string;
 };
 
-
 export * from './explanation';

@@ -1,15 +1,19 @@
 import { serve } from '@hono/node-server';
+import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
-import { cors } from 'hono/cors';
+import { secureHeaders } from 'hono/secure-headers';
 import { pool } from './db';
 import { env } from './env';
+import { createAuth } from './middleware/auth';
+import { dailyLimit } from './middleware/daily-limit';
+import { countRecentRequests, recordRequest } from './repo/explain-requests';
 import { explain } from './routes/explain';
 import { words } from './routes/words';
 
 const app = new Hono();
+app.use(secureHeaders());
 
-app.use('/api/*', cors({ origin: env.webOrigin }));
-
+// Public: health check and login
 app.get('/api/health', async (c) => {
   try {
     await pool.query('select 1');
@@ -20,9 +24,28 @@ app.get('/api/health', async (c) => {
   }
 });
 
-app.route('/api/words', words);
-app.route('/api/explain', explain);
+const auth = createAuth({ password: env.appPassword, secure: env.production });
+app.route('/api/auth', auth.routes);
 
-serve({ fetch: app.fetch, port: env.apiPort }, (info) => {
+// Everything below needs a login
+app.use('/api/*', auth.requireLogin);
+app.route('/api/words', words);
+app.post(
+  '/api/explain',
+  dailyLimit(env.explainDailyLimit, { count: countRecentRequests, record: recordRequest }),
+);
+app.route('/api/explain', explain);
+app.all('/api/*', (c) => c.json({ error: 'Not found' }, 404));
+
+// In production this server also serves the built web app, so there is one URL and no CORS
+if (env.webDist) app.use(serveStatic({ root: env.webDist }));
+
+const server = serve({ fetch: app.fetch, port: env.port }, (info) => {
   console.log(`API listening on http://localhost:${info.port}`);
+  if (!env.appPassword) console.log('Login is off (no APP_PASSWORD)');
+});
+
+// Docker sends SIGTERM before replacing the container; let open requests finish
+process.once('SIGTERM', () => {
+  server.close(() => void pool.end().then(() => process.exit(0)));
 });

@@ -1,7 +1,8 @@
 import { defineConfig } from 'tsup';
 
 export default defineConfig({
-  entry: ['src/index.ts'],
+  // migrate runs before the server starts in production (see Dockerfile)
+  entry: { index: 'src/index.ts', migrate: '../../scripts/migrate.ts' },
   format: ['esm'],
   target: 'node22',
   platform: 'node',

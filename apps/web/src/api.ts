@@ -1,8 +1,6 @@
 import type { Explanation, ExplainRequest, WordRow } from '@vocab-coach/shared';
 import { createSseParser } from './sse';
 
-const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3001';
-
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -13,7 +11,7 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`, {
+  const res = await fetch(path, {
     ...init,
     headers: { 'Content-Type': 'application/json', ...init?.headers },
   });
@@ -24,6 +22,14 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export function getWords(): Promise<WordRow[]> {
   return request<WordRow[]>('/api/words');
+}
+
+export function login(password: string): Promise<void> {
+  return request<void>('/api/auth/login', { method: 'POST', body: JSON.stringify({ password }) });
+}
+
+export function logout(): Promise<void> {
+  return request<void>('/api/auth/logout', { method: 'POST' });
 }
 
 export type PartialExplanation = Partial<Explanation>;
@@ -48,7 +54,7 @@ export async function streamExplain(
   req: ExplainRequest,
   { onPartial, signal }: StreamExplainOptions = {},
 ): Promise<WordRow> {
-  const res = await fetch(`${API_URL}/api/explain`, {
+  const res = await fetch('/api/explain', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
     body: JSON.stringify(req),
@@ -91,6 +97,8 @@ export async function streamExplain(
 /** A short, user-facing message for any error thrown by this module. */
 export function describeError(err: unknown): string {
   if (err instanceof ApiError) {
+    if (err.status === 401) return 'Your session has expired. Reload the page to log in again.';
+    if (err.status === 429) return 'You have reached the daily limit. Try again tomorrow.';
     if (err.status === 400) return 'Please check the word and sentence and try again.';
     if (err.status === 501) return 'Not implemented yet. /api/explain is waiting for your code.';
     return `The server responded with ${err.status}.`;

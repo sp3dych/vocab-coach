@@ -1,0 +1,56 @@
+# Production: everything on one server. Values come from ~/vocab-coach.env (see configure.sh).
+name: vocab-coach
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: 10m, max-file: '3' }
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: vocab
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: vocab_coach
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U vocab -d vocab_coach']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    logging: *logging
+    # No `ports`: only the app can reach the database
+
+  app:
+    build: ..
+    image: vocab-coach-app
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgres://vocab:${POSTGRES_PASSWORD:?}@db:5432/vocab_coach
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:?}
+      APP_PASSWORD: ${APP_PASSWORD:?}
+      CLAUDE_MODEL: ${CLAUDE_MODEL:-claude-sonnet-5-5}
+      EXPLAIN_DAILY_LIMIT: ${EXPLAIN_DAILY_LIMIT:-50}
+      PORT: '3001'
+    logging: *logging
+
+  # HTTPS: gets and renews the certificate by itself
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [app]
+    ports: ['80:80', '443:443']
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    logging: *logging
+
+volumes:
+  pgdata:
+  caddy_data:
