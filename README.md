@@ -52,6 +52,34 @@ DATABASE_URL=$REAL_DB pnpm dev
 
 Run `pnpm db:migrate` for both databases after adding a migration.
 
+## Deploy (Render + Neon)
+
+One Docker image serves both the API and the web app. It applies new migrations when it starts.
+
+1. **Neon:** create a project in AWS US East 2 (Ohio), the same region as in `render.yaml`, and copy its
+   connection string (direct, not pooled).
+2. **Claude Console:** create a separate API key for the deployed app and set a monthly spend limit.
+3. **Render:** New → Blueprint, choose this repo and the branch. Render reads `render.yaml` and asks for:
+
+   | Variable            | Value                                                    |
+   | ------------------- | -------------------------------------------------------- |
+   | `DATABASE_URL`      | the Neon connection string                               |
+   | `ANTHROPIC_API_KEY` | the new key                                              |
+   | `APP_PASSWORD`      | at least 16 characters, e.g. from `openssl rand -hex 16` |
+
+4. Open the Render URL and log in.
+
+`EXPLAIN_DAILY_LIMIT` (default 50) caps explanations in any 24 hours. Changing `APP_PASSWORD` logs
+every device out.
+
+To copy the local deck, do it after the first deploy (so the tables exist) and before adding words there:
+
+```sh
+# use vocab_coach_dev instead of vocab_coach if your words are in the dev database
+docker exec vocab-coach-db-1 pg_dump -U vocab -d vocab_coach --data-only --table=words \
+  | docker exec -i vocab-coach-db-1 psql "<Neon connection string>"
+```
+
 ## Docker runtime: why Colima
 
 This project uses [Colima](https://github.com/abiosoft/colima) as the Docker runtime:

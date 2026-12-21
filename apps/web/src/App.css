@@ -391,3 +391,8 @@ h2 .count {
   margin: 0 0 0.75rem;
   color: #d6336c;
 }
+
+.logout {
+  align-self: center;
+  font-size: 0.85rem;
+}

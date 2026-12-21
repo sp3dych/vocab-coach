@@ -19,7 +19,8 @@ if (!databaseUrl) throw new Error('Missing DATABASE_URL (see .env.example)');
 
 await createDatabaseIfMissing(databaseUrl);
 
-const migrationsDir = `${root}db/migrations`;
+// The Docker image sets MIGRATIONS_DIR, because there this script runs from another folder
+const migrationsDir = process.env.MIGRATIONS_DIR || `${root}db/migrations`;
 const client = new pg.Client({ connectionString: databaseUrl });
 await client.connect();
 
@@ -61,6 +62,17 @@ try {
 }
 
 async function createDatabaseIfMissing(url: string): Promise<void> {
+  // Usually it exists. Hosted databases may not allow connecting to any other one.
+  const probe = new pg.Client({ connectionString: url });
+  try {
+    await probe.connect();
+    return;
+  } catch (err) {
+    if ((err as { code?: string }).code !== '3D000') throw err; // 3D000: database does not exist
+  } finally {
+    await probe.end().catch(() => {});
+  }
+
   const target = new URL(url);
   const name = decodeURIComponent(target.pathname.slice(1));
   if (!name) throw new Error('DATABASE_URL has no database name');

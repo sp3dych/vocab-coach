@@ -1,13 +1,22 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { WordRow } from '@vocab-coach/shared';
-import { describeError, getWords, streamExplain, type PartialExplanation } from './api';
+import {
+  ApiError,
+  describeError,
+  getWords,
+  logout,
+  streamExplain,
+  type PartialExplanation,
+} from './api';
 import { Deck, RowMeta } from './components/Deck';
 import { groupByWord } from './deck';
 import { ExplanationCard } from './components/ExplanationCard';
+import { Login } from './components/Login';
 import './App.css';
 
 type DeckState =
   | { status: 'loading' }
+  | { status: 'login' }
   | { status: 'error'; message: string }
   | { status: 'ready'; words: WordRow[] };
 
@@ -27,11 +36,19 @@ export function App() {
   const [deck, setDeck] = useState<DeckState>({ status: 'loading' });
   const abortRef = useRef<AbortController | null>(null);
 
-  useEffect(() => {
+  function loadDeck() {
     getWords()
       .then((words) => setDeck({ status: 'ready', words }))
-      .catch((err: unknown) => setDeck({ status: 'error', message: describeError(err) }));
-  }, []);
+      .catch((err: unknown) =>
+        setDeck(
+          err instanceof ApiError && err.status === 401
+            ? { status: 'login' }
+            : { status: 'error', message: describeError(err) },
+        ),
+      );
+  }
+
+  useEffect(loadDeck, []);
 
   // Cancel an in-flight request if the component unmounts; the server then
   // sees the connection close and cancels its Claude request too.
@@ -81,7 +98,25 @@ export function App() {
     setExplain({ status: 'idle' });
   }
 
+  async function handleLogout() {
+    abortRef.current?.abort();
+    await logout().catch(() => {});
+    setExplain({ status: 'idle' });
+    loadDeck();
+  }
+
   const streaming = explain.status === 'streaming';
+
+  if (deck.status === 'login') {
+    return (
+      <main className="app">
+        <header className="app__header">
+          <h1>Vocab Coach</h1>
+        </header>
+        <Login onLogin={loadDeck} />
+      </main>
+    );
+  }
 
   return (
     <main className="app">
@@ -182,6 +217,17 @@ export function App() {
         {deck.status === 'error' && <p className="error">Could not load words: {deck.message}</p>}
         {deck.status === 'ready' && <Deck words={deck.words} />}
       </section>
+
+      {/* Login is off in development */}
+      {import.meta.env.PROD && (
+        <button
+          type="button"
+          className="button--secondary logout"
+          onClick={() => void handleLogout()}
+        >
+          Log out
+        </button>
+      )}
     </main>
   );
 }
