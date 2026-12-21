@@ -52,3 +52,39 @@ Next (M4): give Claude a `lookup_word` tool so it can check the deck before expl
 Milestone 4: agent loop works (lookup_word → tool_result → card with seenBefore).
 Cost 3388 in / 414 out = $0.0109 vs $0.0044 (2.5×): history resent each turn + bulky tool result.
 Next: trim tool result, then compare tool vs prefetch.
+
+## 2026-12-21
+
+### Milestone 6: done
+
+43 cases (8 dev, 35 holdout), code checks, and an Opus 5.5 grader. The prompt was tuned on dev only.
+
+What the evals found in the prompt:
+
+| Problem                                  | Found by                  | Before → after |
+| ---------------------------------------- | ------------------------- | -------------- |
+| `construction` included neighbour idioms | model grader              | 0/3 → 3/3      |
+| "gonna" sometimes became "going to"      | reading the cards         | 2/3 → 10/10    |
+| Formal pattern labelled "neutral"        | removing a leaked example | 5/6 → 20/20    |
+
+Sonnet 5.5 vs Haiku 5.5 on holdout (35 cases × 3 runs, same prompt and rubric, $3.49 in total):
+
+|                      | Sonnet  | Haiku    | Difference, 95% range |
+| -------------------- | ------- | -------- | --------------------- |
+| All code checks pass | 91%     | 95%      | not meaningful        |
+| Accuracy             | 4.66    | 4.60     | -0.06 ± 0.16          |
+| Clarity              | 4.60    | 4.33     | -0.27 ± 0.13          |
+| Construction         | 4.78    | 4.92     | +0.14 ± 0.23          |
+| Cost per card        | $0.0049 | $0.00025 | 20× cheaper           |
+
+Decision: keep Sonnet. Haiku is about as accurate but less clear, mostly because of weaker memory tips.
+For one user the price difference is small.
+
+Takeaways:
+
+- An example phrase in a field description must not be an eval case: the model copies the answer.
+- The grader finds problems nobody wrote a check for. Turn each one into a code check.
+- Check the grader too: against human scores, and with deliberately broken cards.
+- One case failing 3/3 is a bug. One failing 1/3 needs more runs before changing anything.
+
+Baseline: `apps/api/src/evals/results/baseline-holdout-sonnet.json`

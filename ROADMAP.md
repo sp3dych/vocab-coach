@@ -94,21 +94,18 @@ repeated word should do (skip, or group in the deck).
 **Learned:** output tokens cost 5× as much as input on Sonnet 5.5 ($2 / $10 per million tokens), so controlling
 output length is the biggest cost lever.
 
-### 🔜 M6. Evals
+### ✅ M6. Evals
 **Course section:** Prompt evaluation
-**Build:**
-- `evals/cases.json`: 15–20 cases (constructions, inversions, idioms, phrasal verbs, words with several meanings,
-  slang, plain words that should get `construction: null`).
-- Code checks: example uses the target word, construction present or null as expected, formality in the expected
-  set, required words mentioned.
-- Model grader: structured output with a rubric (reasoning first, then accuracy, clarity and constructionQuality,
-  each 1–5).
-- Runner: `pnpm eval`, 2–3 runs per case, no DB writes, lookup tool disabled or mocked. Prints a summary and the
-  failures, and saves results JSON.
-**Done when:** the summary prints, and two setups have been compared. First experiment: **Sonnet 5.5 vs Haiku 5.5**
-(Haiku is about 20× cheaper; is the quality drop worth it?).
+**Built:** 43 cases (8 dev, 35 holdout) in `apps/api/src/evals/cases.json`; code checks; a pinned Opus 5.5 grader
+(reasoning first, then accuracy, clarity and constructionQuality, each 1–5); `pnpm eval` and `pnpm eval:compare`.
+**Results:** Sonnet 5.5 vs Haiku 5.5 on holdout: accuracy 4.66 vs 4.60 (a tie), clarity **4.60 vs 4.33**, cost per card
+$0.0049 vs $0.00025. Kept Sonnet.
+**Learned:**
+- Tune on dev, report on holdout, and never put an eval case in the prompt.
+- Code checks whatever code can check; the model grader finds the rest. Turn its findings into code checks.
+- Calibrate the grader against human scores and deliberately broken cards before trusting it.
 
-### ⏳ M7. Prompt caching
+### 🔜 M7. Prompt caching
 **Course section:** Prompt caching
 **Build:** mark the stable prefix (tools, system prompt, schema) with `cache_control`. Check the minimum cacheable
 length for the model, and add few-shot examples if the prefix is too short. Read `cache_creation_input_tokens` /
@@ -150,6 +147,12 @@ shared Zod types and schemas in `packages/shared`.
 - Consistent `construction` when the learner selects a whole phrase ("took after" gets one, "put up with"
   gets null). Add "null when the target itself is the whole phrase" to the field description, set those
   eval cases to `"construction": "null"`, and measure it like construction-v2. Watch `inversion-little-did`.
+- Eval findings (add new dev cases for these; don't tune on the holdout ones):
+  - Sonnet fills `construction` with ordinary grammar ("be salty about something", "albeit + noun phrase").
+  - A word used twice ("bear … bear"): both models explain one and don't clearly mention the other.
+  - A phrase that isn't in the sentence ("get diluted"): the card should say so.
+  - `level` sometimes rates the construction instead of the word ("tired" got A2, B1 and B2).
+  - Some checks are too strict: "figured the problem out" should count as "figure out".
 - `checkCard`: handle inflections and phrasal verb forms ("take after" vs "took after").
 - Learner profile (level, native language) stored per user and used to build the system prompt.
 - Store `prompt_version` per card.
