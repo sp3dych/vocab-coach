@@ -33,6 +33,25 @@ pnpm dev                  # api http://localhost:3001 · web http://localhost:51
 
 Check it: `curl localhost:3001/api/health` should return `{"status":"ok","db":"connected"}`.
 
+### Dev vs real database
+
+Postgres holds two databases, both created by `pnpm db:migrate`:
+
+| Database          | Used for                   | Selected by                                 |
+| ----------------- | -------------------------- | ------------------------------------------- |
+| `vocab_coach_dev` | experiments, test runs     | `DATABASE_URL` in `.env` (the default)      |
+| `vocab_coach`     | your real deck, kept clean | `DATABASE_URL` set in the shell (see below) |
+
+A `DATABASE_URL` set in the shell overrides `.env`, so to use or migrate the real deck:
+
+```sh
+export REAL_DB=postgres://vocab:vocab@localhost:5432/vocab_coach
+DATABASE_URL=$REAL_DB pnpm db:migrate
+DATABASE_URL=$REAL_DB pnpm dev
+```
+
+Run `pnpm db:migrate` for both databases after adding a migration.
+
 ## Docker runtime: why Colima
 
 This project uses [Colima](https://github.com/abiosoft/colima) as the Docker runtime:

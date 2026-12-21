@@ -1,4 +1,4 @@
-import type { Explanation } from "@vocab-coach/shared";
+import type { Explanation } from '@vocab-coach/shared';
 
 // apps/api/src/llm/checks.ts
 export function checkCard(card: Explanation, word: string): string[] {

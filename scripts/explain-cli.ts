@@ -1,7 +1,7 @@
 import 'dotenv/config';
 
 import { explanationStream } from '../apps/api/src/llm/explain';
-import { getCost } from '../apps/api/src/llm/cost';
+import { getTurnsCost } from '../apps/api/src/llm/cost';
 const [word, sentence] = process.argv.slice(2);
 
 if (!word || !sentence) {
@@ -24,14 +24,18 @@ if (!word || !sentence) {
 const started = Date.now();
 let firstPartialAt: number | null = null;
 
-const { card, message } = await explanationStream(word, sentence, {
+const toolCalls: string[] = [];
+
+const { card, turns } = await explanationStream(word, sentence, {
   onPartial: (partial) => {
     firstPartialAt ??= Date.now();
     console.clear();
     console.dir(partial, { depth: null }); // watch the card grow
   },
+  onTool: (tool, input) => toolCalls.push(`${tool}(${JSON.stringify(input)})`),
 });
 
 console.log('\nFinal card:', card);
+console.log(`tool calls: ${toolCalls.join(', ') || 'none'}`);
 console.log(`first partial: ${firstPartialAt! - started} ms, total: ${Date.now() - started} ms`);
-console.log('cost: $' + getCost(message)?.toFixed(6));
+console.log(`turns: ${turns.length}, cost: $${getTurnsCost(turns).toFixed(6)}`);

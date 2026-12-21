@@ -35,3 +35,20 @@ Takeaways:
 - The system prompt cut cost by about 60% compared with the baseline.
 - Content rules work. Numeric length limits don't: both versions ran 1-2 sentences over.
 - Keeping v2.
+
+## 2026-12-19
+
+### Milestone 3: done
+
+- The web UI shows the explanation card as it streams in.
+- Each explained word is saved to the deck with its token counts and cost.
+
+Problem: explaining the same word twice saves a duplicate row in the deck.
+
+Next (M4): give Claude a `lookup_word` tool so it can check the deck before explaining a word again.
+
+### Milestone 4: done
+
+Milestone 4: agent loop works (lookup_word → tool_result → card with seenBefore).
+Cost 3388 in / 414 out = $0.0109 vs $0.0044 (2.5×): history resent each turn + bulky tool result.
+Next: trim tool result, then compare tool vs prefetch.

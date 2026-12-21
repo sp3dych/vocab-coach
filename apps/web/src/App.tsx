@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { WordRow } from '@vocab-coach/shared';
 import { describeError, getWords, streamExplain, type PartialExplanation } from './api';
 import { Deck, RowMeta } from './components/Deck';
+import { groupByWord } from './deck';
 import { ExplanationCard } from './components/ExplanationCard';
 import './App.css';
 
@@ -14,7 +15,7 @@ type Subject = { word: string; sentence: string; book?: string };
 
 type ExplainState =
   | { status: 'idle' }
-  | { status: 'streaming'; subject: Subject; card: PartialExplanation }
+  | { status: 'streaming'; subject: Subject; card: PartialExplanation; activity?: string }
   | { status: 'done'; row: WordRow }
   | { status: 'error'; subject: Subject; card: PartialExplanation; message: string };
 
@@ -53,6 +54,10 @@ export function App() {
     try {
       const row = await streamExplain(subject, {
         signal: controller.signal,
+        onTool: (tool) => {
+          const activity = tool === 'lookup_word' ? 'Checking your deck…' : `Running ${tool}…`;
+          setExplain({ status: 'streaming', subject, card: latest, activity });
+        },
         onPartial: (card) => {
           latest = card;
           setExplain({ status: 'streaming', subject, card });
@@ -132,7 +137,10 @@ export function App() {
       {explain.status !== 'idle' && (
         <section className="card" aria-live="polite">
           {explain.status === 'streaming' && (
-            <ExplanationCard {...explain.subject} card={explain.card} streaming />
+            <>
+              {explain.activity && <p className="muted">{explain.activity}</p>}
+              <ExplanationCard {...explain.subject} card={explain.card} streaming />
+            </>
           )}
           {explain.status === 'done' && (
             <ExplanationCard
@@ -165,7 +173,9 @@ export function App() {
         <h2>
           Deck
           {deck.status === 'ready' && deck.words.length > 0 && (
-            <span className="count">{deck.words.length}</span>
+            <span className="count" title={`${deck.words.length} cards`}>
+              {groupByWord(deck.words).length}
+            </span>
           )}
         </h2>
         {deck.status === 'loading' && <p className="muted">Loading…</p>}

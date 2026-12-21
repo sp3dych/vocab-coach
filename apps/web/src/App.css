@@ -127,6 +127,13 @@ button:disabled {
   line-height: 1.2;
 }
 
+.explanation-card__original {
+  margin-left: 0.6rem;
+  font-size: 0.9rem;
+  font-weight: 400;
+  opacity: 0.6;
+}
+
 .explanation-card__sentence {
   margin: 0;
   padding: 0.25rem 0 0.25rem 0.75rem;
@@ -330,6 +337,29 @@ h2 .count {
   white-space: nowrap;
   text-overflow: ellipsis;
   opacity: 0.65;
+}
+
+.deck__search {
+  width: 100%;
+  margin-bottom: 0.5rem;
+  box-sizing: border-box;
+}
+
+.deck__repeat {
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  background: rgb(127 127 127 / 0.15);
+}
+
+.deck__cards {
+  display: grid;
+  gap: 1rem;
+}
+
+.deck__cards > * + * {
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
 }
 
 .deck__chevron {

@@ -1,8 +1,8 @@
 import { Hono } from 'hono';
 import { ExplainRequestSchema } from '@vocab-coach/shared';
-import { explainWord, explanationStream } from '../llm/explain';
-import { insertWord } from '../repo/words';
-import { getCost } from '../llm/cost';
+import { explanationStream } from '../llm/explain';
+import { saveWord } from '../repo/words';
+import { getTurnsCost, sumUsage } from '../llm/cost';
 import { streamSSE } from 'hono/streaming';
 import { TruncatedResponseError } from '../llm/errors';
 
@@ -16,22 +16,28 @@ explain.post('/', async (c) => {
 
   return streamSSE(c, async (sse) => {
     try {
-      const { card, message, warnings } = await explanationStream(word, sentence, {
+      const { card, turns } = await explanationStream(word, sentence, {
         signal: c.req.raw.signal, // browser closes the tab → Claude request is cancelled
         onPartial: (partial) => {
           void sse.writeSSE({ event: 'partial', data: JSON.stringify(partial) });
         },
+        onTool: (tool, input) => {
+          void sse.writeSSE({ event: 'tool', data: JSON.stringify({ tool, input }) });
+        },
       });
 
-      const row = await insertWord({
+      // Every turn is billed (the tool turn too), so total them all
+      const { inputTokens, outputTokens } = sumUsage(turns);
+
+      const row = await saveWord({
         word,
         sentence,
         book,
         explanation: card,
         model: process.env.CLAUDE_MODEL || 'claude-sonnet-5-5',
-        inputTokens: message.usage?.input_tokens ?? 0,
-        outputTokens: message.usage?.output_tokens ?? 0,
-        costUsd: getCost(message),
+        inputTokens,
+        outputTokens,
+        costUsd: getTurnsCost(turns),
       });
 
       await sse.writeSSE({ event: 'done', data: JSON.stringify(row) });
