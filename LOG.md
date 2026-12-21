@@ -118,3 +118,22 @@ Takeaways:
 - Run one request before the parallel ones, or they all miss the cache.
 - The app doesn't cache: a single lookup would pay 1.25× for a cache nobody reads. It would pay off
   only if more than about 21% of lookups came within 5 minutes of the previous one.
+
+### Deployed: the app is online
+
+One AWS Lightsail server in Montreal ($7 a month plus snapshots) runs the app, Postgres and Caddy (HTTPS).
+The first live card cost $0.0049.
+
+- **Login:** one password for the whole app, in a signed cookie that lasts 90 days.
+- **Spend protection:** 50 explanations in any 24 hours, counted in Postgres so a restart doesn't reset it.
+- **Backups:** daily server snapshots.
+- **Updates:** `deploy/deploy.sh` builds the last commit on the server. Steps are in the README.
+
+Why Lightsail: always on, a Canadian region, and a fixed price. Render + Neon would have been free, but the app
+sleeps after 15 minutes and neither has a Canadian region.
+
+Takeaways:
+
+- A public app that calls a paid API needs a login and a limit before it goes online, not after.
+- Serving the web app from the API means one URL, no CORS, and a simple login cookie.
+- Rehearse the production setup locally first. It worked there, so the only surprise on AWS was a naming rule.
