@@ -100,6 +100,10 @@ export async function explanationStream(
   return { card, message };
 }
 
+/**
+ * One card without streaming, for the evals. Unlike explanationStream it caches the prompt: evals
+ * send many requests within minutes, while single lookups would mostly pay for unused cache writes.
+ */
 export async function explainWord(
   word: string,
   sentence: string,
@@ -107,7 +111,9 @@ export async function explainWord(
   const response = await anthropic.messages.parse({
     model,
     max_tokens: 1024,
-    system: SYSTEM_PROMPT_V2,
+    // Caches everything before the user message, which also includes the output schema (~1,250
+    // tokens in all; the system prompt alone would be under the 512-token minimum).
+    system: [{ type: 'text', text: SYSTEM_PROMPT_V2, cache_control: { type: 'ephemeral' } }],
     messages: [{ role: 'user', content: getPrompt(word, sentence) }],
     output_config: {
       format: zodOutputFormat(ExplanationSchema),

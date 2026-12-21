@@ -1,4 +1,4 @@
-import { getCost } from '../llm/cost';
+import { getCost, getTotalInputTokens, getUncachedCost } from '../llm/cost';
 import { explainWord } from '../llm/explain';
 import type { Case } from './cases';
 import type { Generation } from './types';
@@ -21,8 +21,9 @@ export async function generateCard(c: Case): Promise<Generation> {
   return {
     card,
     model: response.model, // what actually answered, not what was asked for
-    inputTokens: response.usage.input_tokens,
+    inputTokens: getTotalInputTokens(response),
     outputTokens: response.usage.output_tokens,
     costUsd: getCost(response),
+    uncachedCostUsd: getUncachedCost(response),
   };
 }

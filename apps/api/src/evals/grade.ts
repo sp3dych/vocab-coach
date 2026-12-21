@@ -2,7 +2,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/index.js';
 import type { Explanation } from '@vocab-coach/shared';
 import { z } from 'zod';
-import { getCost } from '../llm/cost';
+import { getCost, getUncachedCost } from '../llm/cost';
 import type { Case } from './cases';
 import type { Grade } from './types';
 
@@ -101,7 +101,8 @@ export async function gradeCard(c: Case, card: Explanation): Promise<Grade> {
     model: GRADER_MODEL,
     // Room for thinking plus a short JSON answer. Thinking is always on for this model.
     max_tokens: 16000,
-    system: SYSTEM_PROMPT,
+    // The rubric is the same for every card, so cache it (the runner grades one card first)
+    system: [{ type: 'text', text: SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } }],
     messages: [{ role: 'user', content: userMessage(c, card) }],
     output_config: {
       // Set explicitly: this model's default effort is medium; set it so changing the default
@@ -127,5 +128,6 @@ export async function gradeCard(c: Case, card: Explanation): Promise<Grade> {
     scores,
     model: response.model,
     costUsd: getCost(response),
+    uncachedCostUsd: getUncachedCost(response),
   };
 }

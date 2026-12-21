@@ -7,9 +7,13 @@ export type Generation = {
   card: Explanation;
   /** Model id that answered (from the response, not from config). */
   model: string;
+  /** The whole prompt, cached or not. */
   inputTokens: number;
   outputTokens: number;
+  /** What was paid. */
   costUsd: number;
+  /** The price without caching, which is what a card costs in the app. */
+  uncachedCostUsd: number;
 };
 
 /** What gradeCard returns. Score names are up to you (e.g. accuracy, clarity, constructionQuality). */
@@ -19,6 +23,7 @@ export type Grade = {
   scores: Record<string, number>;
   model: string;
   costUsd: number;
+  uncachedCostUsd: number;
 };
 
 /** One card: one case, one run. */

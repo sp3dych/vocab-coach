@@ -88,3 +88,33 @@ Takeaways:
 - One case failing 3/3 is a bug. One failing 1/3 needs more runs before changing anything.
 
 Baseline: `apps/api/src/evals/results/baseline-holdout-sonnet.json`
+
+### One request per card (replaces the `lookup_word` tool)
+
+The deck lookup now runs in code before the Claude call, and earlier sentences go in the user message.
+
+| Word                    | Tool loop (2 requests) | Lookup in code (1 request) |
+| ----------------------- | ---------------------- | -------------------------- |
+| "reluctant" (new)       | $0.0102, 4.0 s         | $0.0048, 3.1 s             |
+| "brittle" (seen before) | $0.0099, 3.7 s         | $0.0051, 2.9 s             |
+
+### Milestone 7: prompt caching (evals only)
+
+Dev set, 8 cases × 3 runs, same requests priced with and without caching:
+
+|           | No cache | Cached  | Saved |
+| --------- | -------- | ------- | ----- |
+| 24 cards  | $0.1172  | $0.0600 | 49%   |
+| Grading   | $0.3077  | $0.1731 | 44%   |
+| Whole run | $0.4249  | $0.2331 | 45%   |
+
+The card prompt was still cached from a test minutes earlier; a cold start adds about $0.003.
+
+Takeaways:
+
+- Caching doesn't reduce tokens, it makes repeated input cheaper (Sonnet: 0.05× to read, 1.25× to write).
+- A breakpoint on the system prompt also caches the output schema: 1,255 tokens instead of about 160.
+- `input_tokens` leaves out cached tokens, so cost and token totals must add the cache fields.
+- Run one request before the parallel ones, or they all miss the cache.
+- The app doesn't cache: a single lookup would pay 1.25× for a cache nobody reads. It would pay off
+  only if more than about 21% of lookups came within 5 minutes of the previous one.

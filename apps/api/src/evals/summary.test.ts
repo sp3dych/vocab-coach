@@ -27,7 +27,14 @@ function result(
     set: 'dev',
     run,
     latencyMs: 1000,
-    generation: { card, model: 'm', inputTokens: 1000, outputTokens: 200, costUsd: 0.004 },
+    generation: {
+      card,
+      model: 'm',
+      inputTokens: 1000,
+      outputTokens: 200,
+      costUsd: 0.003,
+      uncachedCostUsd: 0.004,
+    },
     checks,
     ...extra,
   };
@@ -80,8 +87,9 @@ describe('summarize', () => {
   });
 
   it('sums cost and averages tokens over generated cards only', () => {
-    expect(s.cost.generationUsd).toBeCloseTo(0.012);
-    expect(s.cost.perCardUsd).toBeCloseTo(0.004);
+    expect(s.cost.generationUsd).toBeCloseTo(0.009); // what was paid
+    expect(s.cost.perCardUsd).toBeCloseTo(0.004); // what a card costs in the app, uncached
+    expect(s.cost.cacheSavedUsd).toBeCloseTo(0.003);
     expect(s.tokens).toEqual({ meanInput: 1000, meanOutput: 200 });
     expect(s.latencyMs.max).toBe(3000);
   });
@@ -100,6 +108,7 @@ describe('summarize', () => {
       scores: { accuracy, clarity: 4 },
       model: 'judge',
       costUsd: 0.001,
+      uncachedCostUsd: 0.001,
     });
     const g = summarize([
       result('a', 1, {}, { grade: grade(5) }),

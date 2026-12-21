@@ -199,12 +199,16 @@ async function main() {
       `(${opts.label}, ${opts.grade ? 'graded' : 'code checks only'})`,
   );
 
-  await mapLimit(jobs, opts.concurrency, async ({ c, run }) => {
+  const runJob = async ({ c, run }: (typeof jobs)[number]) => {
     const r = await runOne(c, run, opts.grade);
     results.push(r);
     process.stdout.write(progressMark(r));
-    return r;
-  });
+  };
+
+  // One card on its own first: parallel requests can't read a cache entry until the request that
+  // writes it has started to answer
+  await runJob(jobs[0]!);
+  await mapLimit(jobs.slice(1), opts.concurrency, runJob);
 
   // Report in case order, not completion order
   const order = new Map(jobs.map((j, i) => [`${j.c.id}#${j.run}`, i]));

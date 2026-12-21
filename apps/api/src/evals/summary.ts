@@ -29,7 +29,15 @@ export type Summary = {
   allChecksPass: Rate;
   checks: Record<string, Rate>;
   scores: Record<string, { mean: number; min: number; n: number }>;
-  cost: { generationUsd: number; perCardUsd: number; gradingUsd: number };
+  cost: {
+    /** What a card costs in the app, which doesn't cache. */
+    perCardUsd: number;
+    /** What this run cost. */
+    generationUsd: number;
+    gradingUsd: number;
+    /** What caching saved in this run. Missing in files from before caching. */
+    cacheSavedUsd?: number;
+  };
   tokens: { meanInput: number; meanOutput: number };
   latencyMs: { p50: number; p95: number; max: number };
   cases: CaseSummary[];
@@ -120,7 +128,7 @@ export function summarize(results: RunResult[]): Summary {
   }
 
   const latencies = ok.map((r) => r.latencyMs);
-  const generationUsd = sum(ok.map((r) => r.generation!.costUsd));
+  const calls = results.flatMap((r) => [r.generation ?? [], r.grade ?? []].flat());
 
   return {
     cards: results.length,
@@ -130,9 +138,10 @@ export function summarize(results: RunResult[]): Summary {
     checks,
     scores,
     cost: {
-      generationUsd,
-      perCardUsd: ok.length ? generationUsd / ok.length : 0,
+      perCardUsd: mean(ok.map((r) => r.generation!.uncachedCostUsd)),
+      generationUsd: sum(ok.map((r) => r.generation!.costUsd)),
       gradingUsd: sum(results.map((r) => r.grade?.costUsd ?? 0)),
+      cacheSavedUsd: sum(calls.map((c) => c.uncachedCostUsd - c.costUsd)),
     },
     tokens: {
       meanInput: mean(ok.map((r) => r.generation!.inputTokens)),
@@ -174,8 +183,9 @@ export function formatSummary(s: Summary, { maxFailures = 40 } = {}): string {
 
   lines.push('');
   lines.push(
-    `Cost: ${usd(s.cost.perCardUsd)}/card, ${usd(s.cost.generationUsd)} generation, ` +
-      `${usd(s.cost.gradingUsd)} grading`,
+    `Cost: ${usd(s.cost.perCardUsd)}/card in the app. This run: ` +
+      `${usd(s.cost.generationUsd)} generation, ${usd(s.cost.gradingUsd)} grading` +
+      (s.cost.cacheSavedUsd === undefined ? '' : ` (caching saved ${usd(s.cost.cacheSavedUsd)})`),
   );
   lines.push(
     `Tokens/card: ${s.tokens.meanInput.toFixed(0)} in / ${s.tokens.meanOutput.toFixed(0)} out`,
