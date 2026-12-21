@@ -43,7 +43,7 @@ export const ExplanationSchema = z.object({
     .string()
     .nullable()
     .describe(
-      'If lookup_word found earlier encounters: one short sentence reminding the learner where they saw it before. Otherwise null.',
+      'If <earlier_encounters> is given: one short sentence reminding the learner where they saw it before. Otherwise null.',
     ),
 });
 

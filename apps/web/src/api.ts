@@ -37,16 +37,13 @@ export type PartialExplanation = Partial<Explanation>;
 type StreamExplainOptions = {
   /** Called with the card-so-far each time the server sends a `partial` event. */
   onPartial?: (card: PartialExplanation) => void;
-  /** Called when the server reports a tool call (e.g. `lookup_word`) before the card starts. */
-  onTool?: (tool: string, input: unknown) => void;
   signal?: AbortSignal;
 };
 
 /**
  * POST /api/explain and read its Server-Sent Events response.
  *
- * The server may send `tool` events (e.g. a deck lookup), then `partial` events while
- * the card is being written, then one `done`
+ * The server sends `partial` events while the card is being written, then one `done`
  * event carrying the saved WordRow, or one `error` event. EventSource only supports
  * GET, so the stream is read by hand from `res.body`.
  *
@@ -55,7 +52,7 @@ type StreamExplainOptions = {
  */
 export async function streamExplain(
   req: ExplainRequest,
-  { onPartial, onTool, signal }: StreamExplainOptions = {},
+  { onPartial, signal }: StreamExplainOptions = {},
 ): Promise<WordRow> {
   const res = await fetch('/api/explain', {
     method: 'POST',
@@ -76,9 +73,6 @@ export async function streamExplain(
   const parser = createSseParser(({ event, data }) => {
     if (event === 'partial') {
       onPartial?.(JSON.parse(data) as PartialExplanation);
-    } else if (event === 'tool') {
-      const body = JSON.parse(data) as { tool?: unknown; input?: unknown };
-      if (typeof body.tool === 'string') onTool?.(body.tool, body.input);
     } else if (event === 'done') {
       result = JSON.parse(data) as WordRow;
     } else if (event === 'error') {

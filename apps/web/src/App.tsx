@@ -24,7 +24,7 @@ type Subject = { word: string; sentence: string; book?: string };
 
 type ExplainState =
   | { status: 'idle' }
-  | { status: 'streaming'; subject: Subject; card: PartialExplanation; activity?: string }
+  | { status: 'streaming'; subject: Subject; card: PartialExplanation }
   | { status: 'done'; row: WordRow }
   | { status: 'error'; subject: Subject; card: PartialExplanation; message: string };
 
@@ -74,10 +74,6 @@ export function App() {
     try {
       const row = await streamExplain(subject, {
         signal: controller.signal,
-        onTool: (tool) => {
-          const activity = tool === 'lookup_word' ? 'Checking your deck…' : `Running ${tool}…`;
-          setExplain({ status: 'streaming', subject, card: latest, activity });
-        },
         onPartial: (card) => {
           latest = card;
           setExplain({ status: 'streaming', subject, card });
@@ -178,7 +174,6 @@ export function App() {
         <section className="card" aria-live="polite">
           {explain.status === 'streaming' && (
             <>
-              {explain.activity && <p className="muted">{explain.activity}</p>}
               <ExplanationCard {...explain.subject} card={explain.card} streaming />
             </>
           )}
