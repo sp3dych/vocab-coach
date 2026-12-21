@@ -8,6 +8,8 @@
   margin: 0 auto;
   padding: 2rem 1rem 4rem;
   display: grid;
+  /* minmax(0, …) stops long nowrap text from widening the page */
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
 }
 
@@ -298,6 +300,7 @@ h2 .count {
   padding: 0;
   list-style: none;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.25rem;
 }
 
@@ -374,6 +377,18 @@ h2 .count {
   margin: 0;
   font-size: 0.85em;
   white-space: pre-wrap;
+}
+
+/* ---------- Touch devices ---------- */
+
+@media (hover: none) and (pointer: coarse) {
+  button {
+    min-height: 44px;
+  }
+
+  .actions .hint {
+    display: none;
+  }
 }
 
 /* ---------- Misc ---------- */

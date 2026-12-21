@@ -28,6 +28,9 @@ type ExplainState =
   | { status: 'done'; row: WordRow }
   | { status: 'error'; subject: Subject; card: PartialExplanation; message: string };
 
+// Focusing the word field on load would pop up the on-screen keyboard
+const isTouch = window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+
 export function App() {
   const [word, setWord] = useState('');
   const [sentence, setSentence] = useState('');
@@ -133,7 +136,9 @@ export function App() {
             onChange={(e) => setWord(e.target.value)}
             maxLength={100}
             required
-            autoFocus
+            autoFocus={!isTouch}
+            autoCapitalize="none"
+            autoCorrect="off"
           />
         </label>
         <label>
