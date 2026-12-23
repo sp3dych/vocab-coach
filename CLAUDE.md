@@ -1,56 +1,60 @@
 # CLAUDE.md
 
-## Purpose
+`vocab-coach`: the learner enters a word, the sentence it came from and optionally the book. Claude explains it as a
+structured card that streams into the web app and is saved to a Postgres deck. It is the practice project for the
+Anthropic "Building with the Claude API" course. `ROADMAP.md` has the plan, `LOG.md` the measured results.
 
-`vocab-coach` is a practice project for the Anthropic **"Building with the Claude API"** course.
-You enter a word, the sentence it appeared in and optionally the book, and Claude explains it.
-Explained words are saved to a deck in Postgres.
+## Claude API code is written by hand
 
-## The rule (read this first)
+The author writes all code that calls the Anthropic SDK or builds Claude requests: messages, streaming, tool use,
+structured output, prompt caching, token and cost math. It lives in `apps/api/src/llm/` and
+`apps/api/src/evals/grade.ts`; a hook blocks edits there.
 
-**Never write or complete code that calls the Anthropic SDK or builds Claude requests.** That covers
-messages, streaming, tool use, structured output, prompt caching and token/cost calculation.
-The author is writing that code by hand to learn it.
-
-If asked for help in that area:
-
-- give hints and explain concepts,
-- point to the relevant page on https://docs.claude.com,
-- or review the author's code and point out problems.
-
-Do **not** write the code itself, not even "just a snippet". That code lives in `apps/api/src/llm/`
-and in the `TODO(you)` stubs (`apps/api/src/routes/explain.ts`, `apps/web/src/api.ts`,
-`packages/shared/src/index.ts`).
-
-Boilerplate is fine to write: config, UI, DB/migrations, tests, Docker, tooling.
+For help in that area, give hints, link the relevant page on https://docs.claude.com, or review the author's code and
+point out problems. Everything else is yours to write: config, UI, DB and migrations, tests, Docker, deploy scripts,
+tooling.
 
 ## Commands
 
 ```sh
-pnpm install          # install deps
-pnpm db:up            # start Postgres (pgvector/pgvector:pg16) via docker compose
-pnpm db:migrate       # apply db/migrations/*.sql (tracked in schema_migrations)
-pnpm dev              # api on :3001 + web on :5173
+pnpm db:up            # Postgres (pgvector/pgvector:pg16) via Docker Compose
+pnpm db:migrate       # apply db/migrations/*.sql, tracked in schema_migrations
+pnpm dev              # api on :3001, web on :5173
 pnpm typecheck        # tsc on every package
 pnpm lint             # eslint + prettier --check
 pnpm format           # prettier --write
-pnpm test             # vitest
-pnpm build            # build api (tsup) and web (vite)
+pnpm test             # vitest; no API key needed, DB tests skip when Postgres is down
+pnpm eval --help      # eval runner; it calls Claude and costs money, so ask before running it
+pnpm eval:compare <baseline.json> <new.json>
 ```
 
 ## Layout
 
-- `apps/api`: Hono on @hono/node-server, `pg`, dotenv. Routes are in `src/routes/`.
-- `apps/web`: React + Vite, plain CSS (no UI library).
-- `packages/shared`: Zod schemas and shared types. It exports TS source directly (no build step).
+- `apps/api`: Hono on @hono/node-server, `pg`, dotenv. Routes in `src/routes/`, SQL in `src/repo/`, login and daily
+  limit in `src/middleware/`, evals in `src/evals/` (cases in `cases.json`, results in `results/`).
+- `apps/web`: React + Vite, plain CSS. Deck grouping and search in `src/deck.ts`.
+- `packages/shared`: Zod schemas and shared types, exported as TS source (no build step).
 - `db/migrations`: numbered SQL files, applied by `scripts/migrate.ts`.
+- `deploy/`: one AWS Lightsail server running Docker Compose (app, Postgres, Caddy).
 
 ## Conventions
 
-- pnpm workspaces, Node 22 (`.nvmrc`), ESM everywhere, TypeScript strict.
-- Request/response shapes are Zod schemas in `packages/shared`, used by both apps.
-- Validate request bodies with the shared schema (`safeParse`) and return 400 with issues.
-- One `.env` at the repo root (copy `.env.example`). Only `VITE_*` vars reach the browser.
-- Migrations are append-only: add `NNN_name.sql` and never edit one that's already applied.
-- Plain CSS, no UI libraries. Prettier formats, ESLint finds bugs.
-- Keep `LOG.md` as a dated learning log.
+- pnpm workspaces, ESM, TypeScript strict, Node 22 (`.nvmrc`).
+- Request and response shapes are Zod schemas in `packages/shared`, used by both apps. Validate request bodies with
+  `safeParse` and return 400 with the issues.
+- One `.env` at the repo root, copied from `.env.example`. Only `VITE_*` variables reach the browser.
+- Development uses the `vocab_coach_dev` database; `vocab_coach` is the real deck.
+- To change the schema, add a new `db/migrations/NNN_name.sql`; applied migrations stay as they are.
+- Plain CSS for styling, no UI libraries.
+- Put tests next to the code as `*.test.ts`.
+
+## Evals
+
+- Tune prompts on the dev cases; report results on holdout.
+- Keep eval cases out of prompts and field descriptions, or the model copies the answer.
+- Compare a run with `apps/api/src/evals/results/baseline-holdout-sonnet.json`.
+- A case failing 3/3 is a bug; one failing 1/3 needs more runs before anything changes.
+
+## Learning log
+
+After an experiment, add a dated entry to `LOG.md`: what changed, the numbers, what was learned.

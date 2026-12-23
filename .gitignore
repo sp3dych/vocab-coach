@@ -14,3 +14,7 @@ apps/api/src/evals/results/*
 
 # Address of the production server
 deploy/server.env
+
+# Personal Claude Code files for this machine
+CLAUDE.local.md
+.claude/settings.local.json
