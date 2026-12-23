@@ -223,7 +223,8 @@ an edit to `llm/` is refused.
 
 4. **Verification skills** in `.claude/skills/`, each a `SKILL.md` (name, trigger description, procedure) with side
    files:
-   - `/verify`: typecheck, lint, tests and a `curl` against `/api/explain`, via a `check.sh` script;
+   - `/verify`: typecheck, lint and tests via a `check.sh` script, which also flags weakened tests in the diff. No
+     `curl` against `/api/explain`: it calls Claude, so every check would cost money and need `pnpm dev` running;
    - `/eval`: run evals and compare with `results/baseline-holdout-sonnet.json`; a `reference.md` explains the result
      format and what counts as a real difference (3/3 failures vs 1/3);
    - `/new-case`: add an eval case to dev or holdout, never one that appears in a prompt;
