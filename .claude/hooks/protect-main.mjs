@@ -18,6 +18,10 @@ const GIT_VALUE_OPTS = new Set([
   '--namespace',
   '--config-env',
 ]);
+// Shells whose -c option runs the next word as a script.
+const SHELLS = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh']);
+// git checkout/switch options that create a branch and move to it.
+const NEW_BRANCH_OPTS = new Set(['-b', '-B', '-c', '-C', '--create', '--force-create', '--orphan']);
 // git push options that take the next token as their value.
 const PUSH_VALUE_OPTS = new Set(['--repo', '-o', '--push-option', '--receive-pack', '--exec']);
 
@@ -156,9 +160,11 @@ function escapeRegExp(s) {
 
 /**
  * Returns why `git push <args>` run in `dir` would update a protected branch, or null if it would not.
- * `git` answers questions about the repository: { currentBranch(dir), pushTarget(dir) }.
+ * `git` answers questions about the repository: { currentBranch(dir), pushTarget(dir), previousBranch(dir) }.
+ * `switchedTo` lists branches an earlier part of the same command checks out: the push may run on any of them.
  */
-export function checkPush(args, dir, git) {
+export function checkPush(args, dir, git, switchedTo = []) {
+  const onProtected = () => [git.currentBranch(dir), ...switchedTo].some(isProtected);
   const positional = [];
   let pushesEverything = false;
   let deleting = false;
@@ -197,7 +203,7 @@ export function checkPush(args, dir, git) {
     // A bare `git push` or `git push <remote>` pushes the current branch to its push target
     // (@{push}, e.g. origin/main). Block it when either end is a protected branch.
     const target = git.pushTarget(dir)?.replace(/^[^/]+\//, '');
-    if (isProtected(target) || isProtected(git.currentBranch(dir))) {
+    if (isProtected(target) || onProtected()) {
       return 'the current branch pushes to main';
     }
     return null;
@@ -209,9 +215,26 @@ export function checkPush(args, dir, git) {
     if (deleting) dst = spec;
     else if (spec.includes(':')) dst = spec.slice(spec.indexOf(':') + 1) || null;
     else dst = spec;
-    if (dst === 'HEAD' || dst === '@') dst = git.currentBranch(dir);
+    if (dst === 'HEAD' || dst === '@') {
+      if (onProtected()) return `refspec "${refspec}" pushes the current branch, main`;
+      continue;
+    }
     if (isProtected(dst))
       return `refspec "${refspec}" ${deleting || spec.startsWith(':') ? 'deletes' : 'updates'} main`;
+  }
+  return null;
+}
+
+/**
+ * Returns the branch `git checkout|switch <args>` moves to, or null when it moves to none we can name
+ * (`git checkout <tree> -- <files>` restores files and stays on the branch).
+ */
+function switchTarget(subcommand, args, dir, git) {
+  if (subcommand === 'checkout' && args.includes('--')) return null;
+  for (let i = 0; i < args.length; i++) {
+    if (NEW_BRANCH_OPTS.has(args[i])) return args[i + 1] ?? null;
+    if (args[i].startsWith('-') && args[i] !== '-') continue;
+    return args[i] === '-' ? (git.previousBranch?.(dir) ?? null) : args[i];
   }
   return null;
 }
@@ -219,8 +242,10 @@ export function checkPush(args, dir, git) {
 /** Returns the reason the shell command would push to a protected branch, or null. */
 export function findMainPush(command, cwd, git) {
   if (!/\bpush\b/.test(command)) return null;
-  let dir = cwd;
+  return scan(command, { dir: cwd, switchedTo: [] }, git);
+}
 
+function scan(command, state, git) {
   for (let words of splitCommands(command)) {
     while (words.length && (/^[A-Za-z_][A-Za-z0-9_]*=/.test(words[0]) || WRAPPERS.has(words[0]))) {
       words = words.slice(1);
@@ -229,20 +254,42 @@ export function findMainPush(command, cwd, git) {
 
     if (words[0] === 'cd') {
       const to = (words[1] ?? '~').replace(/^~(?=$|\/)/, os.homedir());
-      if (to !== '-') dir = path.resolve(dir, to);
+      if (to !== '-') state.dir = path.resolve(state.dir, to);
       continue;
     }
-    if (path.basename(words[0]) !== 'git') continue;
 
-    let gitDir = dir;
+    // `bash -c "<script>"` and `eval "<script>"` run a script given as text: check that text too.
+    // It runs in a child shell, so its `cd` and `checkout` don't carry over to the rest of the command.
+    const program = path.basename(words[0]);
+    const flag = SHELLS.has(program)
+      ? words.findIndex((w) => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(w))
+      : -1;
+    const script =
+      program === 'eval' ? words.slice(1).join(' ') : flag > 0 ? words[flag + 1] : null;
+    if (script) {
+      const reason = scan(script, { dir: state.dir, switchedTo: [...state.switchedTo] }, git);
+      if (reason) return reason;
+      continue;
+    }
+    if (program !== 'git') continue;
+
+    let gitDir = state.dir;
     let i = 1;
     while (i < words.length && words[i].startsWith('-')) {
       if (words[i] === '-C') gitDir = path.resolve(gitDir, words[i + 1] ?? '.');
       i += GIT_VALUE_OPTS.has(words[i]) ? 2 : 1;
     }
-    if (words[i] !== 'push') continue;
+    const subcommand = words[i];
+    const args = words.slice(i + 1);
 
-    const reason = checkPush(words.slice(i + 1), gitDir, git);
+    if (subcommand === 'checkout' || subcommand === 'switch') {
+      const target = switchTarget(subcommand, args, gitDir, git);
+      if (target) state.switchedTo.push(target);
+      continue;
+    }
+    if (subcommand !== 'push') continue;
+
+    const reason = checkPush(args, gitDir, git, state.switchedTo);
     if (reason) return reason;
   }
   return null;
@@ -265,22 +312,32 @@ export const realGit = {
   currentBranch: (dir) => runGit(dir, ['symbolic-ref', '--short', '-q', 'HEAD']),
   pushTarget: (dir) =>
     runGit(dir, ['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{push}']),
+  previousBranch: (dir) => runGit(dir, ['rev-parse', '--abbrev-ref', '@{-1}']),
 };
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  let raw = '';
-  for await (const chunk of process.stdin) raw += chunk;
+  // A crash would exit 1, which lets the command run. Fail closed instead: exit 2 blocks it.
+  try {
+    let raw = '';
+    for await (const chunk of process.stdin) raw += chunk;
 
-  const input = JSON.parse(raw);
-  const command = input.tool_input?.command;
-  if (typeof command !== 'string') process.exit(0);
+    const input = JSON.parse(raw);
+    const command = input.tool_input?.command;
+    if (typeof command !== 'string') process.exit(0);
 
-  const cwd = input.cwd ?? process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
-  const reason = findMainPush(command, cwd, realGit);
-  if (reason) {
+    const cwd = input.cwd ?? process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
+    const reason = findMainPush(command, cwd, realGit);
+    if (reason) {
+      console.error(
+        `Blocked: this command pushes to main directly (${reason}). ` +
+          'Commit on a feature branch, push that branch and open a pull request instead.',
+      );
+      process.exit(2);
+    }
+  } catch (error) {
     console.error(
-      `Blocked: this command pushes to main directly (${reason}). ` +
-        'Commit on a feature branch, push that branch and open a pull request instead.',
+      `Blocked: protect-main could not check this command (${error?.message ?? error}). ` +
+        'Fix the hook in .claude/hooks/protect-main.mjs, or run the command yourself.',
     );
     process.exit(2);
   }

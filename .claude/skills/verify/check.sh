@@ -53,6 +53,8 @@ flags="$(
       /^\+\+\+ b\// { file = substr($0, 7); next }
       /^(---|\+\+\+) / { next }
       { line = substr($0, 2) }
+      # Only code can skip a test or silence a check; docs (and this script) merely mention them.
+      file !~ /\.(ts|tsx|js|jsx|mjs|cjs)$/ { next }
       /^\+/ && line ~ /\.(skip|only|todo|skipIf|runIf)[(`]|(^|[^A-Za-z])x(it|test|describe)\(/ { print "  added: " file ": " line; next }
       /^\+/ && line ~ /eslint-disable|@ts-ignore|@ts-expect-error|as any([^A-Za-z]|$)|as unknown as/ { print "  added: " file ": " line; next }
       file !~ /\.test\./ { next }
