@@ -19,7 +19,13 @@ export default defineConfig([
     },
   },
   {
-    files: ['apps/api/**/*.ts', 'scripts/**/*.ts', '*.{js,ts}', '**/*.config.ts'],
+    files: [
+      'apps/api/**/*.ts',
+      'scripts/**/*.ts',
+      '*.{js,ts}',
+      '**/*.config.ts',
+      '.claude/hooks/*.mjs',
+    ],
     languageOptions: { globals: globals.node },
   },
   {
