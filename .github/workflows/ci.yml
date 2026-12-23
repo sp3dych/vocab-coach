@@ -1,0 +1,63 @@
+# Deterministic gates on every PR and every push to main. No Claude here: pass/fail is decided by code.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  gates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      db:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: vocab
+          POSTGRES_PASSWORD: vocab
+          POSTGRES_DB: vocab_coach_dev
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U vocab -d vocab_coach_dev"
+          --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      # A throwaway database inside the job, not a secret.
+      DATABASE_URL: postgres://vocab:vocab@localhost:5432/vocab_coach_dev
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # check.sh diffs against the merge base with the base branch
+      - uses: pnpm/action-setup@v6 # version from packageManager in package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:migrate
+
+      - name: Gates and flagged test changes (the verify skill's check.sh)
+        shell: bash
+        run: |
+          status=0
+          bash .claude/skills/verify/check.sh "origin/${{ github.base_ref || 'main' }}" \
+            > "$RUNNER_TEMP/check.log" 2>&1 || status=$?
+          cat "$RUNNER_TEMP/check.log"
+          { echo '```'; cat "$RUNNER_TEMP/check.log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      # DB tests skip when Postgres is unreachable. In CI that would be a silent false pass.
+      - name: Fail if any test was skipped
+        shell: bash
+        run: |
+          if grep -E '^ *Tests .*skipped' "$RUNNER_TEMP/check.log"; then
+            echo '::error::Tests were skipped. In CI every test must run, the DB tests included.'
+            exit 1
+          fi
