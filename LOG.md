@@ -137,3 +137,29 @@ Takeaways:
 - A public app that calls a paid API needs a login and a limit before it goes online, not after.
 - Serving the web app from the API means one URL, no CORS, and a simple login cookie.
 - Rehearse the production setup locally first. It worked there, so the only surprise on AWS was a naming rule.
+
+## 2026-12-23
+
+### Claude Code in Action: hooks, a verify skill and CI
+
+Lessons 3–7 of the course, practised on this repo (roadmap exercises 2–4 and 10).
+
+- **`protect-main` hook:** blocks Claude's pushes to `main`. A `claude -p` review of the diff found two bypasses
+  (`git checkout main && git push`, `bash -c "git push origin main"`); both were real and are fixed, with 50+ tests.
+- **`verify` skill:** `check.sh` runs typecheck, lint and tests, then flags weakened tests. With a planted bug and its
+  test marked `it.skip`, the tests "passed" (159 passed, 1 skipped) and the script flagged the `it.skip` line.
+- **CI:** `ci.yml` runs `check.sh` with Postgres on every PR in about a minute. Its first skip check passed without
+  checking anything: the printed test count never reached the log in CI. It now reads vitest's JSON report and
+  fails without one: 197 in total, 0 skipped.
+- **Claude GitHub Action:** the first review was skipped. The app only runs a `claude.yml` that is already on the
+  default branch, and the skipped job still showed a green check.
+
+Takeaways:
+
+- `CLAUDE.md` asks, a skill guides, a hook enforces. Only a server-side rule (branch protection) also covers my own
+  terminal.
+- A green check means the job didn't fail, not that it did its work. Check for the output itself: the test count,
+  the review comment.
+- A cheap `claude -p` pass over a diff is worth it: it found holes in a hook that had already been tested.
+- Stacked PRs only retarget to `main` when the merged base branch is deleted. Without that, merges land in the
+  stacked bases and `main` doesn't get them.
