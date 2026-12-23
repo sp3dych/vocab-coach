@@ -45,6 +45,8 @@ jobs:
 
       - name: Gates and flagged test changes (the verify skill's check.sh)
         shell: bash
+        env:
+          VITEST_JSON_REPORT: ${{ runner.temp }}/vitest.json # exact counts for the next step
         run: |
           status=0
           bash .claude/skills/verify/check.sh "origin/${{ github.base_ref || 'main' }}" \
@@ -54,10 +56,20 @@ jobs:
           exit "$status"
 
       # DB tests skip when Postgres is unreachable. In CI that would be a silent false pass.
+      # Counts come from vitest's JSON report, not its printed text, and a missing report fails the step.
       - name: Fail if any test was skipped
+        if: ${{ !cancelled() }}
         shell: bash
         run: |
-          if grep -E '^ *Tests .*skipped' "$RUNNER_TEMP/check.log"; then
-            echo '::error::Tests were skipped. In CI every test must run, the DB tests included.'
+          report="$RUNNER_TEMP/vitest.json"
+          if [ ! -s "$report" ]; then
+            echo '::error::No vitest JSON report, so skipped tests could not be counted.'
+            exit 1
+          fi
+          read -r total skipped < <(jq -r '"\(.numTotalTests) \(.numPendingTests + .numTodoTests)"' "$report")
+          echo "Tests: $total in total, $skipped skipped or todo"
+          echo "Tests: $total in total, $skipped skipped or todo" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$total" -eq 0 ] || [ "$skipped" -ne 0 ]; then
+            echo '::error::Tests were skipped or none ran. In CI every test must run, the DB tests included.'
             exit 1
           fi
