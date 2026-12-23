@@ -20,6 +20,46 @@ describe('splitCommands', () => {
   });
 });
 
+describe('heredocs', () => {
+  const prBody = [
+    `gh pr create --title "chore: add hook" --body-file - <<'EOF'`,
+    'Blocks `git push origin main` and "quoted" text.',
+    '$(git push origin main)',
+    'EOF',
+  ].join('\n');
+  const commitMessage = [
+    `git commit -m "$(cat <<'EOF'`,
+    'fix: never run "git push origin main"',
+    '',
+    'Co-Authored-By: Claude',
+    'EOF',
+    ')"',
+  ].join('\n');
+
+  it.each([
+    ['a PR body behind a quoted delimiter', prBody],
+    ['a commit message in "$(cat <<\'EOF\' …)"', commitMessage],
+    ['a "double-quoted" delimiter', 'cat <<"EOF"\n`git push origin main`\nEOF'],
+    ['a backslash delimiter', 'cat <<\\EOF\n$(git push origin main)\nEOF'],
+    [
+      'plain body text behind an unquoted delimiter',
+      'cat <<EOF > notes.md\ngit push origin main\nEOF',
+    ],
+    ['a <<- delimiter indented with tabs', 'cat <<-END\n\tgit push origin main\n\tEND'],
+  ])('ignores %s', (_, command) => {
+    expect(findMainPush(command, '/repo', onFeature)).toBeNull();
+  });
+
+  it.each([
+    ['a push after the heredoc ends', `${prBody}\ngit push origin main`],
+    ['a push on the line that opens the heredoc', "cat <<'EOF' && git push origin main\ntext\nEOF"],
+    ['$(…) in a body behind an unquoted delimiter', 'cat <<EOF\n$(git push origin main)\nEOF'],
+    ['`…` in a body behind an unquoted delimiter', 'cat <<EOF\n`git push origin main`\nEOF'],
+  ])('still blocks %s', (_, command) => {
+    expect(findMainPush(command, '/repo', onFeature)).not.toBeNull();
+  });
+});
+
 describe('findMainPush', () => {
   it.each([
     'git push origin main',
@@ -38,6 +78,8 @@ describe('findMainPush', () => {
     'pnpm test && git push origin main',
     '/usr/bin/git push origin main',
     'git push --repo=origin main',
+    'echo "$(git push origin main)"',
+    'echo "done: `git push origin main`"',
   ])('blocks `%s` from a feature branch', (command) => {
     expect(findMainPush(command, '/repo', onFeature)).not.toBeNull();
   });

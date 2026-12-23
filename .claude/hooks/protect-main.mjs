@@ -21,8 +21,65 @@ const GIT_VALUE_OPTS = new Set([
 // git push options that take the next token as their value.
 const PUSH_VALUE_OPTS = new Set(['--repo', '-o', '--push-option', '--receive-pack', '--exec']);
 
+/** Returns the index of the `)` that closes the `(` at `open`. */
+function matchingParen(text, open) {
+  let depth = 0;
+  for (let i = open; i < text.length; i++) {
+    if (text[i] === '(') depth++;
+    else if (text[i] === ')' && --depth === 0) return i;
+  }
+  return text.length;
+}
+
+/** Returns the commands inside every $(…) and `…` in text: the shell runs those even within double quotes. */
+function substitutions(text) {
+  const found = [];
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === '\\') {
+      i++;
+    } else if (text[i] === '`') {
+      const end = text.indexOf('`', i + 1);
+      if (end === -1) break;
+      found.push(text.slice(i + 1, end));
+      i = end;
+    } else if (text[i] === '$' && text[i + 1] === '(') {
+      const end = matchingParen(text, i + 1);
+      found.push(text.slice(i + 2, end));
+      i = end;
+    }
+  }
+  return found;
+}
+
+/**
+ * Removes heredoc bodies (the lines between `<<EOF` and `EOF`), which are input text, not commands.
+ * An unquoted delimiter (<<EOF) still runs the $(…) and `…` in its body, so those are kept as commands;
+ * a quoted one (<<'EOF', <<"EOF", <<\EOF) runs nothing.
+ */
+export function stripHeredocs(command) {
+  const lines = command.split('\n');
+  const out = [];
+  for (let n = 0; n < lines.length; n++) {
+    out.push(lines[n]);
+    const docs = lines[n].matchAll(
+      /(?<!<)<<(?!<)(-?)[ \t]*(?:'([^']*)'|"([^"]*)"|(\\?)([^\s;&|()<>'"]+))/g,
+    );
+    for (const [, stripTabs, single, double, backslash, bare] of [...docs]) {
+      const delimiter = single ?? double ?? bare;
+      const body = [];
+      for (n++; n < lines.length; n++) {
+        if ((stripTabs ? lines[n].replace(/^\t+/, '') : lines[n]) === delimiter) break;
+        body.push(lines[n]);
+      }
+      if (bare !== undefined && !backslash) out.push(...substitutions(body.join('\n')));
+    }
+  }
+  return out.join('\n');
+}
+
 /** Splits a shell command into simple commands, each a list of words with quotes removed. */
-export function splitCommands(command) {
+export function splitCommands(input) {
+  const command = stripHeredocs(input);
   const commands = [];
   let words = [];
   let word = '';
@@ -47,10 +104,18 @@ export function splitCommands(command) {
       i = end === -1 ? command.length : end;
     } else if (c === '"') {
       inWord = true;
-      for (i++; i < command.length && command[i] !== '"'; i++) {
-        if (command[i] === '\\' && i + 1 < command.length) i++;
-        word += command[i];
+      let end = i + 1;
+      while (end < command.length && command[end] !== '"') {
+        if (command[end] === '\\') end += 2;
+        else if (command[end] === '$' && command[end + 1] === '(')
+          end = matchingParen(command, end + 1) + 1;
+        else if (command[end] === '`') end = command.indexOf('`', end + 1) + 1 || command.length;
+        else end++;
       }
+      const raw = command.slice(i + 1, end);
+      word += raw.replace(/\\(["\\$`])/g, '$1');
+      for (const sub of substitutions(raw)) commands.push(...splitCommands(sub));
+      i = end;
     } else if (c === '\\') {
       if (command[i + 1] !== '\n') word += command[i + 1] ?? '';
       inWord = inWord || command[i + 1] !== '\n';
