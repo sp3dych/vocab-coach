@@ -1,9 +1,12 @@
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { findMainPush, splitCommands } from './protect-main.mjs';
 
-const fakeGit = (branch, pushTarget = branch ? `origin/${branch}` : null) => ({
+const fakeGit = (branch, pushTarget = branch ? `origin/${branch}` : null, previous = null) => ({
   currentBranch: () => branch,
   pushTarget: () => pushTarget,
+  previousBranch: () => previous,
 });
 
 const onFeature = fakeGit('feature/x');
@@ -130,5 +133,79 @@ describe('findMainPush', () => {
     };
     findMainPush('cd apps && git -C ../packages push', '/repo', git);
     expect(dirs).toEqual(['/repo/packages', '/repo/packages']);
+  });
+});
+
+describe('a branch switch earlier in the same command', () => {
+  it.each([
+    'git checkout main && git push',
+    'git switch main && git push',
+    'git checkout main; git push origin HEAD',
+    'git checkout -q main && git push origin',
+    'git checkout -b hotfix && git checkout main && git push',
+    'git switch -c hotfix && git switch main && git push --force',
+  ])('blocks `%s` from a feature branch', (command) => {
+    expect(findMainPush(command, '/repo', onFeature)).not.toBeNull();
+  });
+
+  it('blocks `git checkout - && git push` when the previous branch is main', () => {
+    const git = fakeGit('feature/x', 'origin/feature/x', 'main');
+    expect(findMainPush('git checkout - && git push', '/repo', git)).not.toBeNull();
+  });
+
+  it.each([
+    'git checkout -b feature/y && git push -u origin feature/y',
+    'git switch -c feature/y && git push -u origin HEAD',
+    'git checkout src/app.ts && git push',
+    'git checkout main -- src/app.ts && git push',
+    'git switch main && git pull',
+    'git checkout - && git push',
+  ])('allows `%s` from a feature branch', (command) => {
+    expect(findMainPush(command, '/repo', onFeature)).toBeNull();
+  });
+});
+
+describe('scripts run by another shell', () => {
+  it.each([
+    'bash -c "git push origin main"',
+    "sh -c 'git push origin main'",
+    'zsh -c "cd /repo && git push origin main"',
+    'bash -lc "git push origin main"',
+    '/bin/bash -c "git push origin main"',
+    'eval "git push origin main"',
+    'eval git push origin main',
+    'bash -c "git checkout main && git push"',
+    'env FOO=1 bash -c "git push origin main"',
+  ])('blocks `%s`', (command) => {
+    expect(findMainPush(command, '/repo', onFeature)).not.toBeNull();
+  });
+
+  it.each([
+    'bash -c "git push origin feature/x"',
+    'bash scripts/push.sh',
+    'bash -c "echo push to main"',
+    'eval "git push -u origin feature/x"',
+  ])('allows `%s`', (command) => {
+    expect(findMainPush(command, '/repo', onFeature)).toBeNull();
+  });
+});
+
+describe('when the hook itself fails', () => {
+  const script = fileURLToPath(new URL('./protect-main.mjs', import.meta.url));
+  const run = (stdin) => spawnSync(process.execPath, [script], { input: stdin, encoding: 'utf8' });
+
+  it('blocks (exit 2) instead of crashing with exit 1, which would let the command run', () => {
+    const result = run('not json');
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain('could not check');
+  });
+
+  it('allows a tool call that has no command', () => {
+    expect(run(JSON.stringify({ tool_input: {} })).status).toBe(0);
+  });
+
+  it('blocks a real push to main end to end', () => {
+    const input = { cwd: '/', tool_input: { command: 'git push origin main' } };
+    expect(run(JSON.stringify(input)).status).toBe(2);
   });
 });
