@@ -4,6 +4,7 @@ RUN npm install -g pnpm@12.29.0
 WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json apps/api/
+COPY apps/mcp/package.json apps/mcp/
 COPY apps/web/package.json apps/web/
 COPY packages/shared/package.json packages/shared/
 

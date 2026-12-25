@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { WordRow } from '@vocab-coach/shared';
 import { groupByWord, learnedForm, matchesQuery, SavedExplanationSchema } from './deck';
+import type { WordRow } from './index';
 
 let n = 0;
 function row(word: string, created_at: string, extra: Partial<WordRow> = {}): WordRow {

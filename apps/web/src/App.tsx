@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import type { WordRow } from '@vocab-coach/shared';
+import { groupByWord, type WordRow } from '@vocab-coach/shared';
 import {
   ApiError,
   describeError,
@@ -9,7 +9,6 @@ import {
   type PartialExplanation,
 } from './api';
 import { Deck, RowMeta } from './components/Deck';
-import { groupByWord } from './deck';
 import { ExplanationCard } from './components/ExplanationCard';
 import { Login } from './components/Login';
 import './App.css';
