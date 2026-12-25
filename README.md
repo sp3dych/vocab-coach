@@ -35,6 +35,8 @@ The full Sonnet run is in [`baseline-holdout-sonnet.json`](apps/api/src/evals/re
 ```mermaid
 flowchart LR
   web["Web app<br/>React + Vite"]
+  chat["Claude Code or<br/>Claude Desktop"]
+  mcp["MCP server<br/>read-only, on your machine"]
   subgraph server["One server, Docker Compose"]
     caddy["Caddy<br/>HTTPS"]
     api["API (Hono)<br/>login, daily limit"]
@@ -44,6 +46,8 @@ flowchart LR
 
   web -->|"word + sentence"| caddy
   caddy -->|"partial cards (SSE)"| web
+  chat <-->|"quiz me on<br/>this week's words"| mcp
+  mcp <-->|"saved cards"| caddy
   caddy <--> api
   api <-->|"earlier sentences,<br/>finished card"| db
   api -->|"prompt + schema"| claude
@@ -53,11 +57,12 @@ flowchart LR
 - **One schema everywhere.** A Zod schema in [`packages/shared`](packages/shared/src/explanation.ts) defines the card. Claude's output format, the final validation and the web app's types all come from it.
 - **Partial cards are only a preview.** The final card is checked for truncation and validated before it is saved.
 - **Spending is capped.** The app has a login and a daily limit counted in Postgres. Closing the tab cancels the Claude request.
+- **The deck works in a chat too.** A read-only [MCP server](docs/mcp.md) lets Claude Code or Claude Desktop quiz me on my saved words. It uses the same HTTP API as the web app, so only the API touches the database.
 - **It's deployed** on one small AWS Lightsail server with HTTPS and daily snapshots ([details](docs/deploy.md)). The live app needs a password, because every card costs money.
 
 I wrote the Claude API code ([`apps/api/src/llm`](apps/api/src/llm) and the [eval grader](apps/api/src/evals/grade.ts)) by hand. Claude Code helped with the rest, and [a hook](.claude/hooks/protect-llm-code.mjs) blocks it from editing those files.
 
-**Stack:** TypeScript · Hono · React + Vite · Postgres · Zod · Claude API · Vitest · Docker · GitHub Actions
+**Stack:** TypeScript · Hono · React + Vite · Postgres · Zod · Claude API · MCP · Vitest · Docker · GitHub Actions
 
 ## Run it locally
 
@@ -73,4 +78,4 @@ pnpm dev                  # open http://localhost:5173
 
 `pnpm test` needs no API key. `pnpm eval` calls Claude and costs money: about $0.25 for the default 8 cases × 3 runs.
 
-More: [development](docs/development.md) · [deploy](docs/deploy.md) · [roadmap](ROADMAP.md) · [experiment log](LOG.md)
+More: [development](docs/development.md) · [MCP server](docs/mcp.md) · [deploy](docs/deploy.md) · [roadmap](ROADMAP.md) · [experiment log](LOG.md)

@@ -162,7 +162,7 @@ PDF support come back with Kindle import in Part 2.
 ```
 Postgres + pgvector ── API (Node/TS) ──┬── Web app (React)        ✅
                                        ├── Telegram bot           ⏳
-                                       ├── MCP server             ⏳
+                                       ├── MCP server             ✅
                                        └── iOS + Android (Expo)   💡
 ```
 
@@ -172,7 +172,7 @@ shared Zod types and schemas in `packages/shared`.
 | Phase           | Build                                                                                                                   | Shows                          |
 | --------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
 | ⏳ Telegram bot | Send a word and sentence while reading; get the card back and save it                                                   | The API is client-agnostic     |
-| ⏳ MCP server   | Expose the deck to Claude Desktop / Claude Code: "quiz me on this week's words"                                         | Tools, agents, MCP             |
+| ✅ MCP server   | Expose the deck to Claude Desktop / Claude Code: "quiz me on this week's words"                                         | Tools, agents, MCP             |
 | ⏳ RAG          | Import Kindle `My Clippings.txt`, store embeddings in pgvector, answer "where else did I see this word?" with citations | Retrieval, chunking, citations |
 | ✅ Deploy       | Password login, daily limit, one AWS Lightsail server (Docker Compose: app, Postgres, Caddy), daily snapshots           | Shipping a real app            |
 | ⏳ Production   | Evals in CI, prompt-injection handling, a tested restore from backup, alerts when the app is down                       | Production quality             |
@@ -253,7 +253,8 @@ an edit to `llm/` is refused.
    - the `code-reviewer` subagent, or a fresh session, for a cold second opinion;
    - a manual test from Claude Desktop or Claude Code ("quiz me on this week's words").
 
-   This also starts the MCP server phase in Part 2.
+   The MCP server itself was built interactively on 2026-12-25, so this exercise needs another task, e.g. the
+   Telegram bot.
 
 ### ⏳ Days 6–7. Automate repeat work (lessons 6, 7, 1)
 
