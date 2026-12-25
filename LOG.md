@@ -163,3 +163,21 @@ Takeaways:
 - A cheap `claude -p` pass over a diff is worth it: it found holes in a hook that had already been tested.
 - Stacked PRs only retarget to `main` when the merged base branch is deleted. Without that, merges land in the
   stacked bases and `main` doesn't get them.
+
+## 2026-12-25
+
+### MCP server: the deck in Claude Code
+
+`apps/mcp` is a read-only stdio server with two tools (`search_deck`, `get_card`) and a `quiz` prompt. "Quiz me on this
+week's words" works in Claude Code against the deployed app, which had 13 words from the last 7 days. The API didn't
+change.
+
+Takeaways:
+
+- The MCP server is one more client of the HTTP API. It reuses the login, and deck grouping and search moved to
+  `packages/shared` so the web app and the server share them.
+- Over stdio, stdout carries the protocol, so logs go to stderr.
+- A tool's error message is read by the model and the user, so it should say what to fix. With the wrong variable name
+  in `.env`, "Could not reach the Vocab Coach API at http://localhost:3001" showed that the address wasn't being read.
+- The Claude review on the PR found that the API's answer was used without checking it. It is now validated with Zod,
+  so a wrong address gives a clear message.
