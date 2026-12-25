@@ -9,10 +9,6 @@ export const ExplainRequestSchema = z.object({
 
 export type ExplainRequest = z.infer<typeof ExplainRequestSchema>;
 
-// TODO(you): define ExplanationSchema — the structured explanation you want Claude to return
-// (e.g. definition, part of speech, examples…). Export its inferred type, then replace
-// `unknown` in WordRow.explanation below with it.
-
 /**
  * A row of the `words` table as the API returns it (JSON shape).
  * - cost_usd: pg returns `numeric` as a string so no precision is lost.
