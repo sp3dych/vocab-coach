@@ -18,18 +18,20 @@ export type ExplainRequest = z.infer<typeof ExplainRequestSchema>;
  * - cost_usd: pg returns `numeric` as a string so no precision is lost.
  * - created_at: timestamptz, serialized as an ISO 8601 string.
  */
-export type WordRow = {
-  id: string;
-  word: string;
-  sentence: string;
-  book: string | null;
-  explanation: unknown;
-  model: string;
-  input_tokens: number | null;
-  output_tokens: number | null;
-  cost_usd: string | null;
-  created_at: string;
-};
+export const WordRowSchema = z.object({
+  id: z.string(),
+  word: z.string(),
+  sentence: z.string(),
+  book: z.string().nullable(),
+  explanation: z.unknown(),
+  model: z.string(),
+  input_tokens: z.number().nullable(),
+  output_tokens: z.number().nullable(),
+  cost_usd: z.string().nullable(),
+  created_at: z.string(),
+});
+
+export type WordRow = z.infer<typeof WordRowSchema>;
 
 export * from './deck';
 export * from './explanation';

@@ -55,6 +55,17 @@ describe('createDeckApi', () => {
     );
   });
 
+  it.each([
+    ['a web page', () => new Response('<!doctype html>')],
+    ['other JSON', () => Response.json({ status: 'ok' })],
+    ['rows of another shape', () => Response.json([{ id: 1 }])],
+  ])('says to check the address when it answers with %s', async (_name, respond) => {
+    vi.stubGlobal('fetch', () => Promise.resolve(respond()));
+    await expect(createDeckApi({ url: URL_, password: undefined }).getWords()).rejects.toThrow(
+      'Check VOCAB_API_URL',
+    );
+  });
+
   it('sends the password over https or to this machine only', () => {
     const create = (url: string) => () => createDeckApi({ url, password: 'secret' });
     expect(create('http://vocab.test')).toThrow('https');

@@ -1,4 +1,4 @@
-import type { WordRow } from '@vocab-coach/shared';
+import { WordRowSchema, type WordRow } from '@vocab-coach/shared';
 
 const TIMEOUT_MS = 10_000;
 const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
@@ -63,7 +63,15 @@ export function createDeckApi({ url, password }: DeckApiOptions): DeckApi {
         res = await fetchWords();
       }
       if (!res.ok) throw new Error(`The Vocab Coach API answered with status ${res.status}.`);
-      return (await res.json()) as WordRow[];
+      // A wrong address can still answer 200, e.g. with a web page
+      const body: unknown = await res.json().catch(() => null);
+      const parsed = WordRowSchema.array().safeParse(body);
+      if (!parsed.success) {
+        throw new Error(`${origin} did not answer like the Vocab Coach API. Check VOCAB_API_URL.`, {
+          cause: parsed.error,
+        });
+      }
+      return parsed.data;
     },
   };
 }

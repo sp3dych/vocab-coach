@@ -15,10 +15,10 @@ touches the database. It is read-only: explaining a new word costs money, so tha
 
 Both are optional and are read from the shell or the root `.env`.
 
-| Variable         | Default                 | Meaning                                                       |
-| ---------------- | ----------------------- | ------------------------------------------------------------- |
-| `VOCAB_API_URL`  | `http://localhost:3001` | The API to read from. A remote one must use https.            |
-| `VOCAB_PASSWORD` | none                    | That API's `APP_PASSWORD`. Not needed locally with login off. |
+| Variable         | Default                 | Meaning                                                            |
+| ---------------- | ----------------------- | ------------------------------------------------------------------ |
+| `VOCAB_API_URL`  | `http://localhost:3001` | The API to read from, without a path. A remote one must use https. |
+| `VOCAB_PASSWORD` | none                    | That API's `APP_PASSWORD`. Not needed locally with login off.      |
 
 With the defaults the API must be running (`pnpm dev`), and the deck is the one that API uses: normally the
 `vocab_coach_dev` database. To review the real deck, set both variables for the deployed app.
