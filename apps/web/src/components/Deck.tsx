@@ -1,6 +1,10 @@
 import { useMemo, useState } from 'react';
-import type { WordRow } from '@vocab-coach/shared';
-import { groupByWord, matchesQuery, SavedExplanationSchema } from '../deck';
+import {
+  groupByWord,
+  matchesQuery,
+  SavedExplanationSchema,
+  type WordRow,
+} from '@vocab-coach/shared';
 import { ExplanationCard } from './ExplanationCard';
 
 export function Deck({ words }: { words: WordRow[] }) {

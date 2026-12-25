@@ -32,8 +32,11 @@ pnpm eval:compare <baseline.json> <new.json>
 
 - `apps/api`: Hono on @hono/node-server, `pg`, dotenv. Routes in `src/routes/`, SQL in `src/repo/`, login and daily
   limit in `src/middleware/`, evals in `src/evals/` (cases in `cases.json`, results in `results/`).
-- `apps/web`: React + Vite, plain CSS. Deck grouping and search in `src/deck.ts`.
-- `packages/shared`: Zod schemas and shared types, exported as TS source (no build step).
+- `apps/web`: React + Vite, plain CSS.
+- `apps/mcp`: read-only MCP server (stdio) that reads the deck through the HTTP API, see `docs/mcp.md`. Stdout carries
+  the protocol, so log with `console.error`.
+- `packages/shared`: Zod schemas, shared types, and deck grouping and search (`src/deck.ts`), exported as TS source
+  (no build step).
 - `db/migrations`: numbered SQL files, applied by `scripts/migrate.ts`.
 - `deploy/`: one AWS Lightsail server running Docker Compose (app, Postgres, Caddy).
 

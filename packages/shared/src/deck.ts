@@ -1,4 +1,5 @@
-import { ExplanationSchema, type WordRow } from '@vocab-coach/shared';
+import { ExplanationSchema } from './explanation';
+import type { WordRow } from './index';
 
 /**
  * A card as stored in the deck. Fields added to ExplanationSchema later are optional here,

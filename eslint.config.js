@@ -21,6 +21,7 @@ export default defineConfig([
   {
     files: [
       'apps/api/**/*.ts',
+      'apps/mcp/**/*.ts',
       'scripts/**/*.ts',
       '*.{js,ts}',
       '**/*.config.ts',
