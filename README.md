@@ -79,3 +79,5 @@ pnpm dev                  # open http://localhost:5173
 `pnpm test` needs no API key. `pnpm eval` calls Claude and costs money: about $0.25 for the default 8 cases × 3 runs.
 
 More: [development](docs/development.md) · [MCP server](docs/mcp.md) · [deploy](docs/deploy.md) · [roadmap](ROADMAP.md) · [experiment log](LOG.md)
+
+License: [MIT](LICENSE)
