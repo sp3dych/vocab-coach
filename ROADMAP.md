@@ -1,6 +1,6 @@
 # Vocab Coach — Roadmap
 
-Practice project for Anthropic Academy's _Building with the Claude API_ course, and the capstone for interview prep.
+Practice project for Anthropic Academy's _Building with the Claude API_ course.
 A learner pastes a word and the sentence it came from (usually a Kindle book) and gets a structured, streamed
 explanation card that is saved to their deck.
 
@@ -294,16 +294,3 @@ an edit to `llm/` is refused.
 - Learner profile (level, native language) stored per user and used to build the system prompt.
 - Store `prompt_version` per card.
 - Anki export.
-
-## Interview talking points (from measured results)
-
-- "A system prompt cut cost per word by ~60%. Numeric length limits were ignored 0/6 times, so structure controls length."
-- "Structured output added a fixed ~650 input tokens per request; that's the caching target."
-- "Streaming: first content in 930 ms vs 2.65 s for the full card. A 50 ms throttle cut SSE events by 80%."
-- "Partials are display-only; only the Zod-validated card is saved. We check `stop_reason` on every response."
-- "The tool loop cost 2.5× a single call because the history is resent every turn. For a lookup that always runs, prefetch in code."
-- "Field descriptions are prompts: one rewording fixed formality (neutral → literary) without leaking the test case."
-- "Replacing the tool loop with a lookup in code halved cost per card ($0.0102 → $0.0048) and saved about 0.9 s."
-- "Haiku tied Sonnet on accuracy at 1/20 the price but lost on clarity (4.33 vs 4.60), so I kept Sonnet."
-- "Prompt caching cut the eval run's cost by 45%. The app doesn't cache, because single lookups would pay the write premium for nothing."
-- "Hooks enforce rules that prompts only suggest: edits to the hand-written `llm/` folder are blocked in code."
